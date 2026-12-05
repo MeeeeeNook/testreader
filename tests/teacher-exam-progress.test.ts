@@ -50,13 +50,22 @@ test('live exam batches answers, retries failed writes, deduplicates events and 
     await api!.flush();
     assert.equal(calls.length, 3);
     assert.equal(calls.at(-1).answered, 2);
-    event('visibilityState','hidden','visibilitychange');
-    event('visibilityState','hidden','visibilitychange');
-    event('visibilityState','visible','visibilitychange');
-    event('fullscreenElement',null,'fullscreenchange');
-    event('fullscreenElement',document.body,'fullscreenchange');
-    event('fullscreenElement',null,'fullscreenchange');
-    event('fullscreenElement',null,'webkitfullscreenchange');
+    await act(async()=>{
+      event('visibilityState','hidden','visibilitychange');
+      event('visibilityState','hidden','visibilitychange');
+    });
+    assert.equal(api!.warning,'');
+    await act(async()=>event('visibilityState','visible','visibilitychange'));
+    assert.match(api!.warning,/left the test tab/);
+    await act(async()=>api!.dismissWarning());
+    await act(async()=>{
+      event('fullscreenElement',null,'fullscreenchange');
+      event('fullscreenElement',document.body,'fullscreenchange');
+      event('fullscreenElement',null,'fullscreenchange');
+      event('fullscreenElement',null,'webkitfullscreenchange');
+    });
+    assert.match(api!.warning,/exited full screen/);
+    await act(async()=>api!.dismissWarning());
     await api!.flush();
     assert.equal(calls.length,5);
     assert.deepEqual([calls.at(-1).tabs,calls.at(-1).fullscreen], [1,1]);

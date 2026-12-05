@@ -23,6 +23,12 @@ test('teacher can reopen an assignment, create a separate link, and refresh scor
       exams.unshift({id:'afternoon',title:'Afternoon class',createdAt:2});
       return Response.json({id:'afternoon'});
     }
+    if(action==='review'){
+      assert.deepEqual(body,{exam:'afternoon',attempt:'student'});
+      return Response.json({durations:{listening:120,reading:155},
+        listening:[{number:2,response:'river',answer:'lake',status:'incorrect'}],
+        reading:[{number:4,response:'',answer:'TRUE',status:'blank'}]});
+    }
     assert.equal(action,'dashboard');
     const old=body.exam==='existing';
     return Response.json({options:{tabs:!old,fullscreen:false},attempts:[{id:'student',name:old?'Old student':'New student',stage:finished?'results':'reading',answered:4,updatedAt:5,tabs:2,fullscreen:0,
@@ -61,5 +67,14 @@ test('teacher can reopen an assignment, create a separate link, and refresh scor
     assert.match(document.body.textContent,/31\/40 · Band 7.0/);
     assert.match(document.body.textContent,/36\/40 · Band 8.0/);
     assert.match(document.body.textContent,/Submitted/);
+    await click('View answers');
+    const review=document.querySelector('dialog')!;
+    assert.match(review.textContent,/Listening time: 2m 0s/);
+    assert.match(review.textContent,/river.*lake.*Incorrect/);
+    assert.match(review.textContent,/Tab leaves: 2/);
+    await act(async()=>[...review.querySelectorAll('button')].find(b=>b.textContent==='Reading')!.click());
+    assert.match(review.textContent,/TRUE.*Unanswered/);
+    await click('Close');
+    assert.equal(document.querySelector('dialog'),null);
   }finally{await act(async()=>root.unmount());globalThis.fetch=originalFetch;dom.window.close();}
 });

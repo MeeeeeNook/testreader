@@ -67,7 +67,7 @@ test('teacher link opens for a guest, resumes Reading after reload, and submits 
     assert.match(document.body.textContent!,/15 \/ 40/);assert.match(document.body.textContent!,/25 \/ 40/);
     assert.equal(local.getItem('ielts:full-exam:v1:guest'),ordinaryDraft);
     assert.ok(calls.some(c=>c.action==='progress'&&c.body.stage==='reading'&&c.body.answered===25));
-    assert.deepEqual(calls.filter(c=>c.action==='finish').map(c=>c.body),[{exam:'room',secret,listening:{1:'listening'},reading:{1:'reading'}}]);
+    assert.deepEqual(calls.filter(c=>c.action==='finish').map(c=>c.body),[{exam:'room',secret,listening:{1:'listening'},reading:{1:'reading'},durations:{listening:1,reading:1}}]);
     assert.deepEqual(notices,[]);
   } finally {await act(async()=>root.unmount());globalThis.fetch=originalFetch;rmSync(temp,{recursive:true,force:true});}
 });
