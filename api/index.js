@@ -1,100 +1,6 @@
-// server/catalogRoutes.ts
-var publicFields = ["id", "slug", "title", "skill", "source", "originSource", "access", "status", "duration", "audioFiles", "coverImage", "passages", "passageTitles", "sectionSummaries", "questions", "updatedAt", "createdAt", "folderId", "folderPath", "fullTestMenuFolders", "folderPages"];
-function registerCatalogRoutes(app2, backend2, fail, now = Date.now) {
-  let cache, pending;
-  const load = () => {
-    if (cache && cache.until > now()) return Promise.resolve(cache.tests);
-    if (pending) return pending;
-    pending = (async () => {
-      const snapshot = await backend2().db.collection("tests").where("status", "==", "published").get();
-      const tests = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })).filter((test) => test.status === "published" && !test.deletedAt).map((test) => Object.fromEntries(publicFields.filter((field) => test[field] !== void 0).map((field) => [field, test[field]])));
-      cache = { until: now() + 3e5, tests };
-      return tests;
-    })();
-    void pending.finally(() => {
-      pending = void 0;
-    }).catch(() => {
-    });
-    return pending;
-  };
-  app2.get("/api/catalog", async (_req, res) => {
-    try {
-      const tests = await load();
-      res.set("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=3600").json({ tests });
-    } catch (error) {
-      if (cache) {
-        cache.until = now() + 6e4;
-        res.set("Cache-Control", "public,max-age=60,s-maxage=60").json({ tests: cache.tests, stale: true });
-        return;
-      }
-      fail(res, error);
-    }
-  });
-}
-
-// server/testPages.ts
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
-// src/services/testUrls.js
-function humanTestSlug(title) {
-  return String(title || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 180).replace(/-$/, "") || "ielts-test";
-}
-function testIntroductionPath(test, sectionId) {
-  const ref = test.slug || test.id || humanTestSlug(test.title);
-  return "/tests/" + encodeURIComponent(ref) + (sectionId ? "/sections/" + encodeURIComponent(sectionId) : "");
-}
-
-// server/testUrlRegistry.mjs
-import { createHash } from "node:crypto";
-async function ensureTestUrl(db, testId, title) {
-  if (!/^[\w-]{1,128}$/.test(testId) || typeof title !== "string" || !title.trim() || title.length > 250) throw Object.assign(Error("Invalid test URL request."), { status: 400 });
-  return db.runTransaction(async (tx) => {
-    const metaRef = db.doc("tests/" + testId), idRef = db.doc("test_url_ids/" + testId);
-    const [meta, saved] = await Promise.all([tx.get(metaRef), tx.get(idRef)]);
-    const preferred = saved.data()?.slug || meta.data()?.slug;
-    const base = humanTestSlug(title), suffix = createHash("sha256").update(testId).digest("hex").slice(0, 8);
-    let slug = preferred || base, routeRef, snapshot;
-    for (let i = 0; i < 10; i++) {
-      routeRef = db.doc("test_urls/" + slug);
-      snapshot = await tx.get(routeRef);
-      if (!snapshot.exists || snapshot.data()?.testId === testId) break;
-      slug = base + "-" + suffix + (i ? "-" + (i + 1) : "");
-    }
-    if (snapshot?.exists && snapshot.data()?.testId !== testId) throw Error("Could not reserve a unique test URL.");
-    if (!snapshot?.exists) tx.set(routeRef, { testId, createdAt: Date.now() });
-    if (saved.data()?.slug !== slug) tx.set(idRef, { slug });
-    if (meta.exists && meta.data()?.slug !== slug) tx.update(metaRef, { slug });
-    return slug;
-  });
-}
-async function resolvePublicTest(db, reference, allowPrivate = false) {
-  if (typeof reference !== "string" || !reference || reference.length > 220 || !/^[\w-]+$/.test(reference)) return null;
-  const route = /^test_[\w-]+$/.test(reference) ? null : await db.doc("test_urls/" + reference).get();
-  const id = route?.data()?.testId || reference;
-  const doc = await db.doc("tests/" + id).get(), meta = doc.data();
-  if (!meta || !allowPrivate && (meta.status !== "published" || meta.deletedAt)) return null;
-  return { ...meta, id: doc.id || id };
-}
-
-// server/publicPages.ts
-var escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-function textMarkup(text) {
-  return text.split(/\n\s*\n/).map((block) => /^#{1,3}\s/.test(block) ? `<h2>${escapeHtml(block.replace(/^#{1,3}\s/, ""))}</h2>` : `<p>${escapeHtml(block).replace(/\n/g, "<br>")}</p>`).join("");
-}
-function publicPage(title, description, body, path, noindex = false) {
-  return `<!doctype html><html lang="vi"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} \xB7 IELTS Studio</title><meta name="description" content="${escapeHtml(description)}"><meta name="robots" content="${noindex ? "noindex,nofollow" : "index,follow"}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><link rel="canonical" href="${escapeHtml(path)}"><style>
- :root{font-family:system-ui,sans-serif;color:#14283f;background:#f7f9fa}*{box-sizing:border-box}body{margin:0}a{color:inherit}header{padding:20px 5vw;display:flex;gap:30px;align-items:center;background:#fff;border-bottom:1px solid #e1e7ea;flex-wrap:wrap}header a{text-decoration:none;font-size:14px}header b{font-size:23px;margin-right:auto}main{max-width:1280px;margin:40px auto;padding:0 24px}h1{font-size:clamp(26px,4vw,44px);letter-spacing:-1px}p{line-height:1.8}.answer-layout{display:grid;grid-template-columns:1fr 1fr;gap:28px}.reading,.solutions,article{padding:28px;background:#fff;border:1px solid #e1e7ea;border-radius:16px}.reading{font:19px/1.9 Georgia,serif}.reading h1,.reading h2{text-align:center;font-size:25px}.solution{padding:18px 0;border-bottom:1px solid #e1e7ea}.solution h3{font-size:16px}.answer{font-weight:650;color:#0c645f}.cta{display:inline-block;text-decoration:none;background:#146d69;color:white;border-radius:9px;padding:12px 20px;margin:10px 0 25px}.section-links{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.section-links a{padding:10px;background:white;border:1px solid #e1e7ea;border-radius:8px}img{max-width:100%}[data-slot]{display:inline-block;border-bottom:1px solid #8994a3;min-width:70px}footer{padding:40px;text-align:center;color:#667085}@media(max-width:760px){.answer-layout{grid-template-columns:1fr}.reading,.solutions,article{padding:20px}header{gap:16px}}
- </style></head><body><header><b><a href="/">IELTS studio.</a></b><a href="/full-tests?skill=listening">Listening</a><a href="/full-tests?skill=reading">Reading</a><a href="/practice">Mini Test</a><a href="/full-exam">Full Test</a><a href="/history">Test history</a><a href="/vocabulary">Vocabulary</a></header><main>${body}</main><footer>IELTS Studio \xB7 Learn one step at a time.</footer></body></html>`;
-}
-function solutionBody(meta, sections) {
-  const single = sections.length === 1, title = single ? sections[0].title : meta.title;
-  const href = `/tests/${encodeURIComponent(meta.id)}${single ? "/sections/" + encodeURIComponent(sections[0].id) : ""}`;
-  return `<p><a href="/practice">Practice Test</a> / ${escapeHtml(meta.source)}</p><h1>${escapeHtml(title)} ${meta.skill === "listening" ? "Listening" : "Reading"} Answers</h1><p>L\xE0m b\xE0i v\xE0 n\u1ED9p b\xE0i \u0111\u1EC3 xem \u0111\xE1p \xE1n c\xF9ng gi\u1EA3i th\xEDch. Trang n\xE0y kh\xF4ng hi\u1EC3n th\u1ECB l\u1EDDi gi\u1EA3i tr\u01B0\u1EDBc khi m\xECnh n\u1ED9p.</p><a class="cta" href="${href}">L\xE0m b\xE0i \u0111\u1EC3 xem l\u1EDDi gi\u1EA3i / Start practice \u2192</a>`;
-}
-
-// src/services/siteOrigins.ts
-var STUDENT_ORIGIN = "https://ielts.vungocmanhcuong.id.vn";
+// server/teacherExam.ts
+import { createHash, randomUUID } from "node:crypto";
+import { gzipSync, gunzipSync } from "node:zlib";
 
 // src/services/scoring.ts
 function normalizeAnswer(value) {
@@ -220,7 +126,7 @@ var AssessmentError = class extends Error {
     this.status = status;
   }
 };
-var validId = (id) => typeof id === "string" && /^[\w-]{1,128}$/.test(id);
+var validId = (id2) => typeof id2 === "string" && /^[\w-]{1,128}$/.test(id2);
 async function loadAssessment(store, request, admin) {
   const custom = request.sourceSections !== void 0;
   if (custom && (!Array.isArray(request.sourceSections) || !request.sourceSections.length || request.sourceSections.length > 4)) {
@@ -231,6 +137,7 @@ async function loadAssessment(store, request, admin) {
   const keys = {};
   const parts = [];
   const transcripts = {};
+  const questionMeta = {};
   const seenSections = /* @__PURE__ */ new Set();
   let next = 1;
   let skill;
@@ -250,7 +157,7 @@ async function loadAssessment(store, request, admin) {
     let selected = data.sections;
     if (custom) selected = selected.filter((p) => p.id === source.sectionId);
     else if (request.sectionIds !== void 0) {
-      if (!Array.isArray(request.sectionIds) || !request.sectionIds.length || request.sectionIds.some((id) => !validId(id))) throw new AssessmentError(400, "Invalid section selection.");
+      if (!Array.isArray(request.sectionIds) || !request.sectionIds.length || request.sectionIds.some((id2) => !validId(id2))) throw new AssessmentError(400, "Invalid section selection.");
       selected = selected.filter((p) => request.sectionIds.includes(p.id));
       if (selected.length !== new Set(request.sectionIds).size) throw new AssessmentError(404, "A selected section no longer exists.");
     }
@@ -273,6 +180,7 @@ async function loadAssessment(store, request, admin) {
         mapping.set(q.number, n);
         const key = data.keyData.keys?.[q.number] || { answer: "" };
         keys[n] = { ...key, missing: Boolean(q.missing || key.missing) };
+        questionMeta[n] = { kind: q.kind || key.kind || "", part: custom ? parts.length + 1 : section.position || data.sections.indexOf(section) + 1, partTitle: section.title || "" };
       }
       const groups = slots.filter((s) => s.type === "multi").map((s) => s.numbers.map((n) => mapping.get(n)));
       if (groups.some((g) => g.some((n) => n === void 0))) throw new AssessmentError(409, "A multiple-choice group is incomplete.");
@@ -281,7 +189,7 @@ async function loadAssessment(store, request, admin) {
   }
   if (!parts.some((p) => p.numbers.length)) throw new AssessmentError(409, "This test has no questions.");
   const first = cache.values().next().value;
-  return { parts, keys, transcripts, title: custom ? "Custom Mock" : first.meta.title, skill };
+  return { parts, keys, transcripts, questionMeta, title: custom ? "Custom Mock" : first.meta.title, skill };
 }
 function markAssessment(assessment, responses) {
   if (!responses || typeof responses !== "object" || Array.isArray(responses)) throw new AssessmentError(400, "Answers must be an object.");
@@ -293,8 +201,289 @@ function markAssessment(assessment, responses) {
     clean[Number(number)] = value;
   }
   const result = scoreTest(assessment.parts, clean);
+  result.rows = result.rows.map((row) => ({ ...row, ...assessment.questionMeta[row.number] }));
   return { result, band: estimatedBand(result, assessment.skill === "listening" ? "listening" : "reading"), responses: clean };
 }
+
+// server/teacherRoutes.ts
+async function teacherAccess(db, identity) {
+  if (!identity?.email_verified) return false;
+  const doc = await db.doc("teachers/" + identity.uid).get();
+  return doc.data()?.active === true && doc.data()?.email === identity.email;
+}
+function registerTeacherRoutes(app2, caller2, backend2, fail) {
+  const owner = async (req) => {
+    const c = await caller2(req);
+    if (!c.isAdmin || c.identity.email !== "manhcuong2006ht@gmail.com" || c.identity.email_verified !== true) throw new AssessmentError(403, "Only the verified owner can authorize teachers.");
+    return c;
+  };
+  app2.post("/api/admin/teachers/list", async (req, res) => {
+    try {
+      const { db } = await owner(req);
+      const snap = await db.collection("teachers").get();
+      res.json({ teachers: snap.docs.map((d) => ({ uid: d.id, ...d.data() })) });
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+  app2.post("/api/admin/teachers/set", async (req, res) => {
+    try {
+      const { db, identity } = await owner(req);
+      if (typeof req.body.email !== "string" || !/^\S+@\S+\.\S+$/.test(req.body.email) || typeof req.body.active !== "boolean") throw new AssessmentError(400, "Enter a valid account email and access choice.");
+      const email = req.body.email.trim().toLowerCase();
+      if (email === "manhcuong2006ht@gmail.com") throw new AssessmentError(400, "The owner account always retains owner access.");
+      let user;
+      try {
+        user = await backend2().auth.getUserByEmail(email);
+      } catch (e) {
+        if (e.code === "auth/user-not-found") throw new AssessmentError(404, "This account has not signed in yet. Ask the teacher to sign in with Google first.");
+        throw e;
+      }
+      if (user.disabled && req.body.active) throw new AssessmentError(409, "This account is disabled.");
+      await db.doc("teachers/" + user.uid).set({ email: user.email, active: req.body.active, updatedAt: Date.now(), authorizedBy: identity.uid });
+      res.json({ success: true });
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+  app2.post("/api/teacher/admin-view", async (req, res) => {
+    try {
+      const c = await caller2(req);
+      if (!c.isAdmin && !await teacherAccess(c.db, c.identity)) throw new AssessmentError(403, "Teacher access is required.");
+      const section = ["students", "reports"].includes(req.body?.section) ? req.body.section : "tests";
+      if (section !== "tests") {
+        const snap2 = await c.db.collection(section === "students" ? "users" : "reports").limit(500).get();
+        res.json({ items: snap2.docs.map((d) => {
+          const v = d.data();
+          return section === "students" ? { id: d.id, name: v.name, email: v.email, status: v.status, createdAt: v.createdAt } : { id: d.id, testTitle: v.testTitle, category: v.category, message: v.message, status: v.status, createdAt: v.createdAt };
+        }) });
+        return;
+      }
+      const snap = await c.db.collection("tests").get();
+      res.json({ tests: snap.docs.map((d) => {
+        const t = d.data();
+        return { id: d.id, title: t.title, skill: t.skill, status: t.status, source: t.source, questions: t.questions, passages: t.passages, updatedAt: t.updatedAt, deletedAt: t.deletedAt || null };
+      }) });
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+}
+
+// src/services/fullExam.ts
+var isFullExamTest = (test, skill) => test.status === "published" && !test.deletedAt && test.skill === skill && test.passages === (skill === "listening" ? 4 : 3) && test.questions === 40;
+
+// server/teacherExam.ts
+var invalid = (message) => new AssessmentError(400, message);
+function id(value) {
+  if (typeof value !== "string" || !/^[\w-]{1,128}$/.test(value)) throw invalid("Invalid test reference.");
+  return value;
+}
+function attemptId(secret) {
+  if (typeof secret !== "string" || !/^[-a-f0-9]{36}$/.test(secret)) throw invalid("Invalid attempt.");
+  return createHash("sha256").update(secret).digest("hex");
+}
+function registerTeacherExam(app2, { caller: caller2, backend: backend2, grade, apiError: apiError2 }) {
+  const route = (action, run) => app2.post("/api/teacher-exam/" + action, async (req, res) => {
+    try {
+      res.set("Cache-Control", "no-store").json(await run(req));
+    } catch (e) {
+      apiError2(res, e);
+    }
+  });
+  const teacher = async (req) => {
+    const c = await caller2(req);
+    if (!c.isAdmin && !await teacherAccess(c.db, c.identity)) throw new AssessmentError(403, "Teacher access required.");
+    return c;
+  };
+  async function assignment(db, key) {
+    const ref = db.collection("teacherExams").doc(id(key)), data = (await ref.get()).data();
+    if (!data) throw new AssessmentError(404, "This test link is unavailable.");
+    return { ref, data };
+  }
+  route("create", async (req) => {
+    const { db, identity } = await teacher(req);
+    const { listening, reading, options } = req.body;
+    const tests = await db.getAll(db.doc("tests/" + id(listening)), db.doc("tests/" + id(reading)));
+    if (!tests.every((t, i) => t.exists && isFullExamTest(t.data(), i === 0 ? "listening" : "reading"))) throw invalid("Choose two complete published tests.");
+    const settings = Object.fromEntries(["dictionary", "translation", "tabs", "fullscreen"].map((k) => {
+      if (typeof options?.[k] !== "boolean") throw invalid("Invalid test settings.");
+      return [k, options[k]];
+    }));
+    const ref = db.collection("teacherExams").doc(randomUUID());
+    await ref.create({ owner: identity.uid, listening, reading, options: settings, title: tests.map((t) => t.data().title).join(" + "), createdAt: Date.now() });
+    return { id: ref.id };
+  });
+  route("list", async (req) => {
+    const { db, identity } = await teacher(req);
+    const snap = await db.collection("teacherExams").where("owner", "==", identity.uid).get();
+    return { exams: snap.docs.map((d) => ({ id: d.id, title: d.data().title, createdAt: d.data().createdAt })).sort((a, b) => b.createdAt - a.createdAt) };
+  });
+  route("dashboard", async (req) => {
+    const { db, identity } = await teacher(req), { ref, data } = await assignment(db, req.body.exam);
+    if (data.owner !== identity.uid) throw new AssessmentError(403, "This dashboard belongs to another teacher.");
+    const snap = await ref.collection("attempts").get();
+    return { options: data.options, attempts: snap.docs.map((doc) => {
+      const { name, stage, answered, tabs, fullscreen, updatedAt, scores } = doc.data();
+      return { id: doc.id, name, stage, answered, tabs, fullscreen, updatedAt, scores };
+    }).sort((a, b) => a.name.localeCompare(b.name)) };
+  });
+  route("open", async (req) => {
+    const { data } = await assignment(backend2().db, req.body.exam);
+    return { title: data.title, listening: data.listening, reading: data.reading, options: data.options };
+  });
+  route("join", async (req) => {
+    const { db } = backend2(), { ref } = await assignment(db, req.body.exam);
+    const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+    if (typeof name !== "string" || !name || name.length > 100) throw invalid("Enter your name (up to 100 characters).");
+    const attempt = ref.collection("attempts").doc(attemptId(req.body.secret));
+    await db.runTransaction(async (tx) => {
+      const existing = (await tx.get(attempt)).data();
+      if (existing && existing.name !== name) throw new AssessmentError(409, "This attempt already belongs to another name.");
+      if (!existing) tx.create(attempt, { name, stage: "listening", answered: 0, tabs: 0, fullscreen: 0, updatedAt: Date.now(), sequence: 0 });
+    });
+    return { ok: true };
+  });
+  route("progress", async (req) => {
+    const { db } = backend2(), { ref, data } = await assignment(db, req.body.exam);
+    const attempt = ref.collection("attempts").doc(attemptId(req.body.secret));
+    const { stage, answered, tabs, fullscreen, sequence } = req.body;
+    if (!["listening", "reading"].includes(stage) || ![answered, tabs, fullscreen, sequence].every((n) => Number.isSafeInteger(n) && n >= 0) || answered > 40) throw invalid("Invalid progress.");
+    await db.runTransaction(async (tx) => {
+      const previous = (await tx.get(attempt)).data();
+      if (!previous) throw new AssessmentError(404, "Attempt unavailable.");
+      if (previous.stage === "results" || previous.sequence >= sequence || previous.stage === "reading" && stage === "listening") return;
+      tx.update(attempt, { stage, answered, sequence, tabs: data.options.tabs ? Math.max(previous.tabs, tabs) : 0, fullscreen: data.options.fullscreen ? Math.max(previous.fullscreen, fullscreen) : 0, updatedAt: Date.now() });
+    });
+    return { ok: true };
+  });
+  route("finish", async (req) => {
+    const { db } = backend2(), { ref, data } = await assignment(db, req.body.exam);
+    const attempt = ref.collection("attempts").doc(attemptId(req.body.secret));
+    const existing = (await attempt.get()).data();
+    if (!existing) throw new AssessmentError(404, "Attempt unavailable.");
+    const inputs = { listening: req.body.listening, reading: req.body.reading };
+    const digest = createHash("sha256").update(JSON.stringify(inputs)).digest("hex");
+    const receipt = attempt.collection("receipt");
+    async function readFinished(previous) {
+      if (previous.digest !== digest) throw new AssessmentError(409, "This attempt has already been submitted with different answers.");
+      const refs = Array.from({ length: previous.chunks }, (_, i) => receipt.doc(String(i)));
+      const parts = await db.getAll(...refs);
+      return JSON.parse(gunzipSync(Buffer.concat(parts.map((p) => p.data().bytes))).toString());
+    }
+    if (existing.stage === "results") return readFinished(existing);
+    const result = await grade(db, { listening: { testId: data.listening, responses: inputs.listening }, reading: { testId: data.reading, responses: inputs.reading } });
+    const scores = Object.fromEntries(["listening", "reading"].map((skill) => [skill, { correct: result[skill].result.correct, band: result[skill].band }]));
+    const bytes = gzipSync(JSON.stringify(result)), chunkSize = 5e5;
+    const winner = await db.runTransaction(async (tx) => {
+      const previous = (await tx.get(attempt)).data();
+      if (previous.stage === "results") return previous;
+      const chunks = Math.ceil(bytes.length / chunkSize);
+      for (let i = 0; i < chunks; i++) tx.create(receipt.doc(String(i)), { bytes: bytes.subarray(i * chunkSize, (i + 1) * chunkSize) });
+      tx.update(attempt, { stage: "results", answered: 40, scores, digest, chunks, updatedAt: Date.now() });
+      return null;
+    });
+    return winner ? readFinished(winner) : result;
+  });
+}
+
+// server/catalogRoutes.ts
+var publicFields = ["id", "slug", "title", "skill", "source", "originSource", "access", "status", "duration", "audioFiles", "coverImage", "passages", "passageTitles", "sectionSummaries", "questions", "updatedAt", "createdAt", "folderId", "folderPath", "fullTestMenuFolders", "folderPages"];
+function registerCatalogRoutes(app2, backend2, fail, now = Date.now) {
+  let cache, pending;
+  const load = () => {
+    if (cache && cache.until > now()) return Promise.resolve(cache.tests);
+    if (pending) return pending;
+    pending = (async () => {
+      const snapshot = await backend2().db.collection("tests").where("status", "==", "published").get();
+      const tests = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })).filter((test) => test.status === "published" && !test.deletedAt).map((test) => Object.fromEntries(publicFields.filter((field) => test[field] !== void 0).map((field) => [field, test[field]])));
+      cache = { until: now() + 3e5, tests };
+      return tests;
+    })();
+    void pending.finally(() => {
+      pending = void 0;
+    }).catch(() => {
+    });
+    return pending;
+  };
+  app2.get("/api/catalog", async (_req, res) => {
+    try {
+      const tests = await load();
+      res.set("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=3600").json({ tests });
+    } catch (error) {
+      if (cache) {
+        cache.until = now() + 6e4;
+        res.set("Cache-Control", "public,max-age=60,s-maxage=60").json({ tests: cache.tests, stale: true });
+        return;
+      }
+      fail(res, error);
+    }
+  });
+}
+
+// server/testPages.ts
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+// src/services/testUrls.js
+function humanTestSlug(title) {
+  return String(title || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 180).replace(/-$/, "") || "ielts-test";
+}
+function testIntroductionPath(test, sectionId) {
+  const ref = test.slug || test.id || humanTestSlug(test.title);
+  return "/tests/" + encodeURIComponent(ref) + (sectionId ? "/sections/" + encodeURIComponent(sectionId) : "");
+}
+
+// server/testUrlRegistry.mjs
+import { createHash as createHash2 } from "node:crypto";
+async function ensureTestUrl(db, testId, title) {
+  if (!/^[\w-]{1,128}$/.test(testId) || typeof title !== "string" || !title.trim() || title.length > 250) throw Object.assign(Error("Invalid test URL request."), { status: 400 });
+  return db.runTransaction(async (tx) => {
+    const metaRef = db.doc("tests/" + testId), idRef = db.doc("test_url_ids/" + testId);
+    const [meta, saved] = await Promise.all([tx.get(metaRef), tx.get(idRef)]);
+    const preferred = saved.data()?.slug || meta.data()?.slug;
+    const base = humanTestSlug(title), suffix = createHash2("sha256").update(testId).digest("hex").slice(0, 8);
+    let slug = preferred || base, routeRef, snapshot;
+    for (let i = 0; i < 10; i++) {
+      routeRef = db.doc("test_urls/" + slug);
+      snapshot = await tx.get(routeRef);
+      if (!snapshot.exists || snapshot.data()?.testId === testId) break;
+      slug = base + "-" + suffix + (i ? "-" + (i + 1) : "");
+    }
+    if (snapshot?.exists && snapshot.data()?.testId !== testId) throw Error("Could not reserve a unique test URL.");
+    if (!snapshot?.exists) tx.set(routeRef, { testId, createdAt: Date.now() });
+    if (saved.data()?.slug !== slug) tx.set(idRef, { slug });
+    if (meta.exists && meta.data()?.slug !== slug) tx.update(metaRef, { slug });
+    return slug;
+  });
+}
+async function resolvePublicTest(db, reference, allowPrivate = false) {
+  if (typeof reference !== "string" || !reference || reference.length > 220 || !/^[\w-]+$/.test(reference)) return null;
+  const route = /^test_[\w-]+$/.test(reference) ? null : await db.doc("test_urls/" + reference).get();
+  const id2 = route?.data()?.testId || reference;
+  const doc = await db.doc("tests/" + id2).get(), meta = doc.data();
+  if (!meta || !allowPrivate && (meta.status !== "published" || meta.deletedAt)) return null;
+  return { ...meta, id: doc.id || id2 };
+}
+
+// server/publicPages.ts
+var escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function textMarkup(text) {
+  return text.split(/\n\s*\n/).map((block) => /^#{1,3}\s/.test(block) ? `<h2>${escapeHtml(block.replace(/^#{1,3}\s/, ""))}</h2>` : `<p>${escapeHtml(block).replace(/\n/g, "<br>")}</p>`).join("");
+}
+function publicPage(title, description, body, path, noindex = false) {
+  return `<!doctype html><html lang="vi"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} \xB7 IELTS Studio</title><meta name="description" content="${escapeHtml(description)}"><meta name="robots" content="${noindex ? "noindex,nofollow" : "index,follow"}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><link rel="canonical" href="${escapeHtml(path)}"><style>
+ :root{font-family:system-ui,sans-serif;color:#14283f;background:#f7f9fa}*{box-sizing:border-box}body{margin:0}a{color:inherit}header{padding:20px 5vw;display:flex;gap:30px;align-items:center;background:#fff;border-bottom:1px solid #e1e7ea;flex-wrap:wrap}header a{text-decoration:none;font-size:14px}header b{font-size:23px;margin-right:auto}main{max-width:1280px;margin:40px auto;padding:0 24px}h1{font-size:clamp(26px,4vw,44px);letter-spacing:-1px}p{line-height:1.8}.answer-layout{display:grid;grid-template-columns:1fr 1fr;gap:28px}.reading,.solutions,article{padding:28px;background:#fff;border:1px solid #e1e7ea;border-radius:16px}.reading{font:19px/1.9 Georgia,serif}.reading h1,.reading h2{text-align:center;font-size:25px}.solution{padding:18px 0;border-bottom:1px solid #e1e7ea}.solution h3{font-size:16px}.answer{font-weight:650;color:#0c645f}.cta{display:inline-block;text-decoration:none;background:#146d69;color:white;border-radius:9px;padding:12px 20px;margin:10px 0 25px}.section-links{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.section-links a{padding:10px;background:white;border:1px solid #e1e7ea;border-radius:8px}img{max-width:100%}[data-slot]{display:inline-block;border-bottom:1px solid #8994a3;min-width:70px}footer{padding:40px;text-align:center;color:#667085}@media(max-width:760px){.answer-layout{grid-template-columns:1fr}.reading,.solutions,article{padding:20px}header{gap:16px}}
+ </style></head><body><header><b><a href="/">IELTS studio.</a></b><a href="/full-tests?skill=listening">Listening</a><a href="/full-tests?skill=reading">Reading</a><a href="/practice">Mini Test</a><a href="/full-exam">Full Test</a><a href="/history">Test history</a><a href="/vocabulary">Vocabulary</a></header><main>${body}</main><footer>IELTS Studio \xB7 Learn one step at a time.</footer></body></html>`;
+}
+function solutionBody(meta, sections) {
+  const single = sections.length === 1, title = single ? sections[0].title : meta.title;
+  const href = `/tests/${encodeURIComponent(meta.id)}${single ? "/sections/" + encodeURIComponent(sections[0].id) : ""}`;
+  return `<p><a href="/practice">Practice Test</a> / ${escapeHtml(meta.source)}</p><h1>${escapeHtml(title)} ${meta.skill === "listening" ? "Listening" : "Reading"} Answers</h1><p>L\xE0m b\xE0i v\xE0 n\u1ED9p b\xE0i \u0111\u1EC3 xem \u0111\xE1p \xE1n c\xF9ng gi\u1EA3i th\xEDch. Trang n\xE0y kh\xF4ng hi\u1EC3n th\u1ECB l\u1EDDi gi\u1EA3i tr\u01B0\u1EDBc khi m\xECnh n\u1ED9p.</p><a class="cta" href="${href}">L\xE0m b\xE0i \u0111\u1EC3 xem l\u1EDDi gi\u1EA3i / Start practice \u2192</a>`;
+}
+
+// src/services/siteOrigins.ts
+var STUDENT_ORIGIN = "https://ielts.vungocmanhcuong.id.vn";
 
 // server/testPages.ts
 var shell;
@@ -378,12 +567,12 @@ function registerTestPageRoutes(app2, { caller: caller2, optionalCaller: optiona
 }
 
 // server/gradeSignature.ts
-import { createHash as createHash2, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash as createHash3, createHmac, timingSafeEqual } from "node:crypto";
 function stable(value) {
   return Array.isArray(value) ? value.map(stable) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])])) : value;
 }
 function gradeSigner(secret) {
-  const key = createHash2("sha256").update("ielts-history-v1\0" + secret).digest();
+  const key = createHash3("sha256").update("ielts-history-v1\0" + secret).digest();
   const sign = (record) => {
     const { gradeSignature, ...data } = record;
     return createHmac("sha256", key).update(JSON.stringify(stable(data))).digest("hex");
@@ -402,18 +591,18 @@ function configuredGradeSigner() {
 
 // server/historyRoutes.ts
 import { FieldPath } from "firebase-admin/firestore";
-var validId2 = (id) => typeof id === "string" && /^[\w-]{1,128}$/.test(id);
+var validId2 = (id2) => typeof id2 === "string" && /^[\w-]{1,128}$/.test(id2);
 function registerHistoryRoutes(app2, caller2, storeFor, fail, signerFor = configuredGradeSigner) {
   const trusted = (record) => ({ ...record, serverVerified: signerFor().verify(record) });
   app2.post("/api/admin/student-attempts", async (req, res) => {
     try {
       const { isAdmin, db } = await caller2(req);
       if (!isAdmin) throw new AssessmentError(403, "Administrator access required.");
-      const { targetUserId, id, cursor } = req.body || {};
-      if (!validId2(targetUserId) || id !== void 0 && !validId2(id)) throw new AssessmentError(400, "Invalid result identifiers.");
+      const { targetUserId, id: id2, cursor } = req.body || {};
+      if (!validId2(targetUserId) || id2 !== void 0 && !validId2(id2)) throw new AssessmentError(400, "Invalid result identifiers.");
       const collection = db.collection(`users/${targetUserId}/attempts`);
-      if (id) {
-        const record = await collection.doc(id).get();
+      if (id2) {
+        const record = await collection.doc(id2).get();
         res.json({ attempt: record.exists ? trusted(record.data()) : null });
         return;
       }
@@ -480,71 +669,6 @@ async function markFullExam(store, request) {
   return output;
 }
 
-// server/teacherRoutes.ts
-async function teacherAccess(db, identity) {
-  if (!identity?.email_verified) return false;
-  const doc = await db.doc("teachers/" + identity.uid).get();
-  return doc.data()?.active === true && doc.data()?.email === identity.email;
-}
-function registerTeacherRoutes(app2, caller2, backend2, fail) {
-  const owner = async (req) => {
-    const c = await caller2(req);
-    if (!c.isAdmin || c.identity.email !== "manhcuong2006ht@gmail.com" || c.identity.email_verified !== true) throw new AssessmentError(403, "Only the verified owner can authorize teachers.");
-    return c;
-  };
-  app2.post("/api/admin/teachers/list", async (req, res) => {
-    try {
-      const { db } = await owner(req);
-      const snap = await db.collection("teachers").get();
-      res.json({ teachers: snap.docs.map((d) => ({ uid: d.id, ...d.data() })) });
-    } catch (e) {
-      fail(res, e);
-    }
-  });
-  app2.post("/api/admin/teachers/set", async (req, res) => {
-    try {
-      const { db, identity } = await owner(req);
-      if (typeof req.body.email !== "string" || !/^\S+@\S+\.\S+$/.test(req.body.email) || typeof req.body.active !== "boolean") throw new AssessmentError(400, "Enter a valid account email and access choice.");
-      const email = req.body.email.trim().toLowerCase();
-      if (email === "manhcuong2006ht@gmail.com") throw new AssessmentError(400, "The owner account always retains owner access.");
-      let user;
-      try {
-        user = await backend2().auth.getUserByEmail(email);
-      } catch (e) {
-        if (e.code === "auth/user-not-found") throw new AssessmentError(404, "This account has not signed in yet. Ask the teacher to sign in with Google first.");
-        throw e;
-      }
-      if (user.disabled && req.body.active) throw new AssessmentError(409, "This account is disabled.");
-      await db.doc("teachers/" + user.uid).set({ email: user.email, active: req.body.active, updatedAt: Date.now(), authorizedBy: identity.uid });
-      res.json({ success: true });
-    } catch (e) {
-      fail(res, e);
-    }
-  });
-  app2.post("/api/teacher/admin-view", async (req, res) => {
-    try {
-      const c = await caller2(req);
-      if (!c.isAdmin && !await teacherAccess(c.db, c.identity)) throw new AssessmentError(403, "Teacher access is required.");
-      const section = ["students", "reports"].includes(req.body?.section) ? req.body.section : "tests";
-      if (section !== "tests") {
-        const snap2 = await c.db.collection(section === "students" ? "users" : "reports").limit(500).get();
-        res.json({ items: snap2.docs.map((d) => {
-          const v = d.data();
-          return section === "students" ? { id: d.id, name: v.name, email: v.email, status: v.status, createdAt: v.createdAt } : { id: d.id, testTitle: v.testTitle, category: v.category, message: v.message, status: v.status, createdAt: v.createdAt };
-        }) });
-        return;
-      }
-      const snap = await c.db.collection("tests").get();
-      res.json({ tests: snap.docs.map((d) => {
-        const t = d.data();
-        return { id: d.id, title: t.title, skill: t.skill, status: t.status, source: t.source, questions: t.questions, passages: t.passages, updatedAt: t.updatedAt, deletedAt: t.deletedAt || null };
-      }) });
-    } catch (e) {
-      fail(res, e);
-    }
-  });
-}
-
 // src/services/websiteUI.ts
 var defaultWebsiteUI = { heroTitle: "Prepare for IELTS. Practise at your pace.", heroDescription: "Practise reading and listening. Check your answers and review the explanations.", showFullTestMenu: true, blocks: [
   { id: "reading", title: "Reading practice", description: "Explore passages and build your reading skills.", href: "/practice?skill=reading", icon: "reading", visible: true },
@@ -584,7 +708,7 @@ function registerWebsiteUIRoutes(app2, authorize, backend2, fail) {
 }
 
 // server/r2Storage.ts
-import { createHash as createHash3, createHmac as createHmac2 } from "node:crypto";
+import { createHash as createHash4, createHmac as createHmac2 } from "node:crypto";
 var MediaStorageError = class extends Error {
   constructor(code, message, status = 503) {
     super(message);
@@ -603,7 +727,7 @@ function readR2Config(env = process.env) {
   return { accountId: env.R2_ACCOUNT_ID, accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY, bucket: env.R2_BUCKET_NAME, publicUrl: publicUrl.href.replace(/\/$/, "") };
 }
 var encode = (value) => encodeURIComponent(value).replace(/[!'()*]/g, (char) => "%" + char.charCodeAt(0).toString(16).toUpperCase());
-var hash = (value) => createHash3("sha256").update(value).digest("hex");
+var hash = (value) => createHash4("sha256").update(value).digest("hex");
 var hmac = (key, value) => createHmac2("sha256", key).update(value).digest();
 function presign(url, method, credentials, headers = {}, now = /* @__PURE__ */ new Date(), expires = 600, region = "auto") {
   const result = new URL(url), timestamp = now.toISOString().replace(/[:-]|\.\d{3}/g, ""), day = timestamp.slice(0, 8), scope = day + "/" + region + "/s3/aws4_request";
@@ -709,7 +833,7 @@ function registerTrashRoutes(app2, authorize, backend2, fail) {
       const caller2 = await authorize(req);
       if (!caller2.isAdmin) throw new AssessmentError(403, "Administrator access required.");
       const values = Array.isArray(req.body?.testIds) ? req.body.testIds : [req.body?.testId];
-      if (!values.length || values.length > 25 || values.some((id) => typeof id !== "string" || !/^[-\w]{1,128}$/.test(id)) || req.body.confirm !== "DELETE") throw new AssessmentError(400, "Choose up to 25 trashed tests and confirm permanent deletion.");
+      if (!values.length || values.length > 25 || values.some((id2) => typeof id2 !== "string" || !/^[-\w]{1,128}$/.test(id2)) || req.body.confirm !== "DELETE") throw new AssessmentError(400, "Choose up to 25 trashed tests and confirm permanent deletion.");
       const ids = new Set(values), { db, bucket } = backend2();
       const config = readR2Config();
       const lock = db.doc("site_settings/trash_cleanup"), lease = Date.now() + 12e4;
@@ -874,11 +998,11 @@ function summarizeFiles(files) {
 
 // src/services/portal.ts
 var slugify = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100) || "reading";
-var answerPath = (id, sectionId, title) => `/answers/${encodeURIComponent(id)}/${encodeURIComponent(sectionId)}/${slugify(title)}`;
+var answerPath = (id2, sectionId, title) => `/answers/${encodeURIComponent(id2)}/${encodeURIComponent(sectionId)}/${slugify(title)}`;
 
 // server/portalRoutes.ts
-import { createHash as createHash4, randomUUID } from "node:crypto";
-var idValid = (id) => typeof id === "string" && /^[\w-]{1,128}$/.test(id);
+import { createHash as createHash5, randomUUID as randomUUID2 } from "node:crypto";
+var idValid = (id2) => typeof id2 === "string" && /^[\w-]{1,128}$/.test(id2);
 var articleSkills = ["vocabulary", "grammar", "reading", "listening", "speaking", "writing", "resources"];
 function validateContribution(body) {
   if (!body || !Array.isArray(body.tests) || !body.tests.length || body.tests.length > 20) throw new AssessmentError(400, "Upload between 1 and 20 test records.");
@@ -886,7 +1010,7 @@ function validateContribution(body) {
   if (body.tests.some((test) => !test || !Array.isArray(test.parts) || !test.parts.length || test.parts.some((p) => !p || typeof p.passageHtml !== "string" || typeof p.questionHtml !== "string" || !Array.isArray(p.questions)))) throw new AssessmentError(400, "The uploaded test content is incomplete.");
   const content = JSON.stringify(body.tests);
   if (Buffer.byteLength(content, "utf8") > 7e5) throw new AssessmentError(400, "This contribution is too large. Upload a smaller test ZIP (under 700 KB after conversion).");
-  return { title: body.title.trim(), content, notes: String(body.notes || "").slice(0, 2e3), digest: createHash4("sha256").update(JSON.stringify(body.tests.map((t) => t.parts))).digest("hex") };
+  return { title: body.title.trim(), content, notes: String(body.notes || "").slice(0, 2e3), digest: createHash5("sha256").update(JSON.stringify(body.tests.map((t) => t.parts))).digest("hex") };
 }
 function registerPortalRoutes(app2, { caller: caller2, backend: backend2, apiError: apiError2 }) {
   const admin = async (req) => {
@@ -932,10 +1056,10 @@ function registerPortalRoutes(app2, { caller: caller2, backend: backend2, apiErr
   app2.post("/api/admin/contributions/review", async (req, res) => {
     try {
       const { db, identity } = await admin(req);
-      const { id, decision } = req.body;
-      if (!idValid(id) || !["approved", "rejected"].includes(decision)) throw new AssessmentError(400, "Invalid review decision.");
+      const { id: id2, decision } = req.body;
+      if (!idValid(id2) || !["approved", "rejected"].includes(decision)) throw new AssessmentError(400, "Invalid review decision.");
       await db.runTransaction(async (tx) => {
-        const ref = db.doc(`contributions/${id}`), snap = await tx.get(ref), item = snap.data();
+        const ref = db.doc(`contributions/${id2}`), snap = await tx.get(ref), item = snap.data();
         if (!item) throw new AssessmentError(404, "Contribution not found.");
         if (item.status !== "pending") throw new AssessmentError(409, "This contribution has already been reviewed.");
         tx.update(ref, { status: decision, reviewer: identity.uid, reviewedAt: Date.now(), feedback: String(req.body.feedback || "").slice(0, 1e3) });
@@ -970,9 +1094,9 @@ function registerPortalRoutes(app2, { caller: caller2, backend: backend2, apiErr
     try {
       const { db } = await admin(req), b = req.body;
       if (typeof b.title !== "string" || !b.title.trim() || b.title.length > 200 || typeof b.bodyText !== "string" || !b.bodyText.trim() || b.bodyText.length > 1e5 || !articleSkills.includes(b.skill) || !["0-5", "5-6.5", "6.5-8"].includes(b.level) || !["draft", "published"].includes(b.status)) throw new AssessmentError(400, "Enter a title, content, level, category and publication status.");
-      const id = idValid(b.id) ? b.id : randomUUID(), slug = String(b.slug || b.title).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 100) || id;
-      await db.doc(`articles/${id}`).set({ id, title: b.title.trim(), bodyText: b.bodyText, excerpt: String(b.excerpt || b.bodyText.slice(0, 180)).slice(0, 250), skill: b.skill, level: b.level, status: b.status, slug, updatedAt: Date.now() });
-      res.json({ id });
+      const id2 = idValid(b.id) ? b.id : randomUUID2(), slug = String(b.slug || b.title).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 100) || id2;
+      await db.doc(`articles/${id2}`).set({ id: id2, title: b.title.trim(), bodyText: b.bodyText, excerpt: String(b.excerpt || b.bodyText.slice(0, 180)).slice(0, 250), skill: b.skill, level: b.level, status: b.status, slug, updatedAt: Date.now() });
+      res.json({ id: id2 });
     } catch (e) {
       apiError2(res, e);
     }
@@ -1072,7 +1196,7 @@ async function verifyIdentity(verify, token) {
 }
 
 // server/app.ts
-import { randomUUID as randomUUID2 } from "node:crypto";
+import { randomUUID as randomUUID3 } from "node:crypto";
 import dotenv from "dotenv";
 import {
   initializeApp,
@@ -1172,6 +1296,7 @@ registerCatalogRoutes(app, backend, apiError);
 registerHistoryRoutes(app, caller, assessmentStore, apiError);
 registerStudentRoutes(app, caller, backend, apiError);
 registerTeacherRoutes(app, caller, backend, apiError);
+registerTeacherExam(app, { caller, backend, apiError, grade: (db, body) => markFullExam(assessmentStore(db), body) });
 registerWebsiteUIRoutes(app, caller, backend, apiError);
 registerTrashRoutes(app, caller, backend, apiError);
 registerMediaRoutes(app, async (req) => {
@@ -1215,9 +1340,9 @@ function apiError(res, error) {
 }
 function assessmentStore(db) {
   return {
-    test: async (id) => (await db.doc(`tests/${id}`).get()).data(),
-    keys: async (id) => (await db.doc(`test_keys/${id}`).get()).data(),
-    sections: async (id) => (await db.collection(`tests/${id}/sections`).get()).docs.map((d) => ({
+    test: async (id2) => (await db.doc(`tests/${id2}`).get()).data(),
+    keys: async (id2) => (await db.doc(`test_keys/${id2}`).get()).data(),
+    sections: async (id2) => (await db.collection(`tests/${id2}/sections`).get()).docs.map((d) => ({
       ...d.data(),
       id: d.id
     }))
@@ -1294,8 +1419,8 @@ app.post("/api/submit-exam", async (req, res) => {
       assessment,
       req.body.responses || {}
     );
-    const attemptId = typeof req.body.attemptId === "string" && /^[\w-]{1,128}$/.test(req.body.attemptId) ? req.body.attemptId : randomUUID2();
-    res.json({ attemptId, result, band, keys: assessment.keys, transcripts: assessment.transcripts });
+    const attemptId2 = typeof req.body.attemptId === "string" && /^[\w-]{1,128}$/.test(req.body.attemptId) ? req.body.attemptId : randomUUID3();
+    res.json({ attemptId: attemptId2, result, band, keys: assessment.keys, transcripts: assessment.transcripts });
   } catch (error) {
     apiError(res, error);
   }
@@ -1400,15 +1525,15 @@ app.post("/api/content-report", async (req, res) => {
     if (typeof testId !== "string" || !/^[-\w]{1,128}$/.test(testId) || typeof message !== "string" || !message.trim() || message.length > 3e3) throw new AssessmentError(400, "Please describe the issue in up to 3000 characters.");
     const key = req.ip || "unknown", now = Date.now();
     if (reportLimits.size > 1e4) {
-      for (const [id2, entry2] of reportLimits) if (entry2.until < now) reportLimits.delete(id2);
+      for (const [id3, entry2] of reportLimits) if (entry2.until < now) reportLimits.delete(id3);
     }
     const entry = reportLimits.get(key);
     if (entry && entry.until > now && entry.count >= 10) throw new AssessmentError(429, "Please wait before sending another report.");
     reportLimits.set(key, { count: entry && entry.until > now ? entry.count + 1 : 1, until: entry && entry.until > now ? entry.until : now + 6e5 });
     const meta = await db.doc(`tests/${testId}`).get();
     if (meta.data()?.status !== "published") throw new AssessmentError(404, "This test is unavailable.");
-    const id = randomUUID2();
-    await db.doc(`reports/${id}`).set({ id, owner: identity?.uid || "guest", testId, testTitle: meta.data()?.title || "", message: message.trim(), question: Number.isInteger(question) ? question : 0, category: typeof category === "string" ? category.slice(0, 80) : "content", status: "open", createdAt: now });
+    const id2 = randomUUID3();
+    await db.doc(`reports/${id2}`).set({ id: id2, owner: identity?.uid || "guest", testId, testTitle: meta.data()?.title || "", message: message.trim(), question: Number.isInteger(question) ? question : 0, category: typeof category === "string" ? category.slice(0, 80) : "content", status: "open", createdAt: now });
     res.json({ success: true });
   } catch (error) {
     apiError(res, error);
