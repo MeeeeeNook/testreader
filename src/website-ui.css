@@ -181,3 +181,19 @@
   min-width: 0;
   overflow-x: auto;
 }
+
+.teacher-exam-warning {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin: .4rem .75rem;
+}
+.teacher-attempt-review {
+  width: min(50rem, calc(100% - 2rem));
+}
+.teacher-attempt-review .studio-table-wrap {
+  overflow: auto;
+  max-height: 55dvh;
+}

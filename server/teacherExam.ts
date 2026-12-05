@@ -28,6 +28,12 @@ export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:
     if(!data)throw new AssessmentError(404,'This test link is unavailable.');
     return {ref,data};
   }
+  async function readReceipt(db:any,attempt:any,chunks:number){
+    const receipt=attempt.collection('receipt');
+    const refs=Array.from({length:chunks},(_,i)=>receipt.doc(String(i)));
+    const parts=await db.getAll(...refs);
+    return JSON.parse(gunzipSync(Buffer.concat(parts.map((part:any)=>part.data().bytes))).toString());
+  }
   route('create',async req=>{
     const {db,identity}=await teacher(req);
     const {listening,reading,options}=req.body;
@@ -51,9 +57,22 @@ export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:
     if(data.owner!==identity.uid)throw new AssessmentError(403,'This dashboard belongs to another teacher.');
     const snap=await ref.collection('attempts').get();
     return {options:data.options,attempts:snap.docs.map((doc:any)=>{
-      const {name,stage,answered,tabs,fullscreen,updatedAt,scores}=doc.data();
-      return {id:doc.id,name,stage,answered,tabs,fullscreen,updatedAt,scores};
+      const {name,stage,answered,tabs,fullscreen,updatedAt,scores,durations}=doc.data();
+      return {id:doc.id,name,stage,answered,tabs,fullscreen,updatedAt,scores,durations};
     }).sort((a:any,b:any)=>a.name.localeCompare(b.name))};
+  });
+  route('review',async req=>{
+    const {db,identity}=await teacher(req),{ref,data}=await assignment(db,req.body.exam);
+    if(data.owner!==identity.uid)throw new AssessmentError(403,'This dashboard belongs to another teacher.');
+    const attempt=ref.collection('attempts').doc(id(req.body.attempt));
+    const submitted=(await attempt.get()).data();
+    if(submitted?.stage!=='results')throw new AssessmentError(404,'Submitted attempt unavailable.');
+    const result=await readReceipt(db,attempt,submitted.chunks);
+    return {
+      durations:submitted.durations||null,
+      listening:result.listening.result.rows,
+      reading:result.reading.result.rows,
+    };
   });
   route('open',async req=>{
     const {data}=await assignment(backend().db,req.body.exam);
@@ -92,12 +111,15 @@ export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:
     const inputs={listening:req.body.listening,reading:req.body.reading};
     // Numeric question keys have a stable JSON order for every valid response map.
     const digest=createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
+    const durations=req.body.durations;
+    if(durations!==undefined&&(!durations||!['listening','reading'].every(skill=>
+      Number.isSafeInteger(durations[skill])&&durations[skill]>=0&&durations[skill]<=86400
+    )))throw invalid('Invalid test duration.');
+    const recordedTime=durations===undefined?{}:{durations:{listening:durations.listening,reading:durations.reading}};
     const receipt=attempt.collection('receipt');
     async function readFinished(previous:any){
       if(previous.digest!==digest)throw new AssessmentError(409,'This attempt has already been submitted with different answers.');
-      const refs=Array.from({length:previous.chunks},(_,i)=>receipt.doc(String(i)));
-      const parts=await db.getAll(...refs);
-      return JSON.parse(gunzipSync(Buffer.concat(parts.map((p:any)=>p.data().bytes))).toString());
+      return readReceipt(db,attempt,previous.chunks);
     }
     if(existing.stage==='results')return readFinished(existing);
     const result=await grade(db,{listening:{testId:data.listening,responses:inputs.listening},reading:{testId:data.reading,responses:inputs.reading}});
@@ -110,7 +132,7 @@ export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:
       if(previous.stage==='results')return previous;
       const chunks=Math.ceil(bytes.length/chunkSize);
       for(let i=0;i<chunks;i++)tx.create(receipt.doc(String(i)),{bytes:bytes.subarray(i*chunkSize,(i+1)*chunkSize)});
-      tx.update(attempt,{stage:'results',answered:40,scores,digest,chunks,updatedAt:Date.now()});
+      tx.update(attempt,{stage:'results',answered:40,scores,digest,chunks,...recordedTime,updatedAt:Date.now()});
       return null;
     });
     return winner?readFinished(winner):result;

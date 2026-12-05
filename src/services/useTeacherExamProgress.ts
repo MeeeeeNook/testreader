@@ -1,4 +1,4 @@
-import {useCallback, useLayoutEffect, useRef} from 'react';
+import {useCallback, useLayoutEffect, useRef, useState} from 'react';
 
 type Skill = 'listening' | 'reading';
 type Session = {
@@ -28,8 +28,10 @@ function readProgress(key: string): Progress | undefined {
 }
 
 /** Keeps only the latest counts. The server ignores stale sequences and closed attempts. */
-export function useTeacherExamProgress(session: Session | null, stage: Skill | 'results' | null): Reporter {
+export function useTeacherExamProgress(session: Session | null, stage: Skill | 'results' | null) {
   const current = useRef<Reporter | null>(null);
+  const [warning,setWarning] = useState('');
+  const dismissWarning = useCallback(()=>setWarning(''),[]);
   const exam = session?.exam, secret = session?.secret;
   const trackTabs = session?.options.tabs, trackFullscreen = session?.options.fullscreen;
 
@@ -72,13 +74,24 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
       },
     };
 
+    let returnedToTab = false;
+    let exitedFullscreen = false;
+    const showWarning = () => {
+      if (returnedToTab && exitedFullscreen) setWarning('You left the test tab and exited full screen.');
+      else if (returnedToTab) setWarning('You left the test tab. Stay on this page until you submit.');
+      else if (exitedFullscreen) setWarning('You exited full screen. Return to full screen to continue.');
+      returnedToTab = false;
+      exitedFullscreen = false;
+    };
     let hidden = document.visibilityState === 'hidden';
     const visibility = () => {
       const next = document.visibilityState === 'hidden';
-      if (next && !hidden) {
+      if (trackTabs && next && !hidden) {
+        returnedToTab = true;
         update({tabs: snapshot.tabs + 1});
         sync();
       }
+      if (!next && hidden) showWarning();
       hidden = next;
     };
     const fullscreenElement = () => document.fullscreenElement || (document as Document & {webkitFullscreenElement?: Element}).webkitFullscreenElement;
@@ -86,12 +99,14 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
     const fullscreenChange = () => {
       const next = Boolean(fullscreenElement());
       if (!next && fullscreen) {
+        exitedFullscreen = true;
         update({fullscreen: snapshot.fullscreen + 1});
         sync();
+        if (!hidden) showWarning();
       }
       fullscreen = next;
     };
-    if (trackTabs) document.addEventListener('visibilitychange', visibility);
+    if (trackTabs||trackFullscreen) document.addEventListener('visibilitychange', visibility);
     if (trackFullscreen) {
       document.addEventListener('fullscreenchange', fullscreenChange);
       document.addEventListener('webkitfullscreenchange', fullscreenChange);
@@ -101,10 +116,13 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
     const timer = window.setInterval(sync, 5000);
     window.addEventListener('online', sync);
     window.addEventListener('pagehide', sync);
+    const confirmLeave = (event:BeforeUnloadEvent) => {event.preventDefault();event.returnValue='';};
+    window.addEventListener('beforeunload',confirmLeave);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('online', sync);
       window.removeEventListener('pagehide', sync);
+      window.removeEventListener('beforeunload',confirmLeave);
       document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('fullscreenchange', fullscreenChange);
       document.removeEventListener('webkitfullscreenchange', fullscreenChange);
@@ -115,5 +133,5 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
 
   const onAnswered = useCallback((count: number) => current.current?.onAnswered(count), []);
   const flush = useCallback(() => current.current?.flush() ?? Promise.resolve(), []);
-  return {onAnswered, flush};
+  return {onAnswered, flush, warning, dismissWarning};
 }
