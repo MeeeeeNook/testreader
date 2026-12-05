@@ -7,20 +7,23 @@ function dictionaryText(html:string):string {
   return html.replace(/<[^>]*>/g,'').replace(/&([a-z]+);/gi,(match,name)=>entities[name]??match).trim();
 }
 
-export async function lookupDictionary(word:string,signal?:AbortSignal,fetcher:typeof fetch=fetch):Promise<DictionaryEntry> {
+export async function lookupDictionary(word:string,signal?:AbortSignal,fetcher:typeof fetch=fetch,englishOnly=false):Promise<DictionaryEntry> {
   const key=word.trim().toLowerCase();
   if(!/^[a-zA-Z][a-zA-Z '\u2019-]{0,79}$/.test(key))throw new Error('Enter an English word or short phrase.');
-  if(cache.has(key))return cache.get(key)!;
+  const cacheKey=(englishOnly?'english:':'default:')+key;
+  if(cache.has(cacheKey))return cache.get(cacheKey)!;
   const requestSignal=signal?AbortSignal.any([signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000);
   let entry:DictionaryEntry|undefined;
-  try {
-    const response=await fetcher('https://dict.minhqnd.com/api/v1/lookup?lang=en&word='+encodeURIComponent(key),{signal:requestSignal});
-    if(response.ok){
-      const value=await response.json();
-      const results=Array.isArray(value.results)?value.results.filter((result:any)=>Array.isArray(result.meanings)).map((result:any)=>({...result,meanings:result.meanings.filter((meaning:any)=>typeof meaning.definition==='string'&&meaning.definition.trim())})).filter((result:any)=>result.meanings.length):[];
-      if(value.exists&&results.length)entry={word:typeof value.word==='string'?value.word:key,results,source:'minhqnd'};
-    }
-  }catch{if(signal?.aborted)throw new DOMException('Lookup cancelled.','AbortError');}
+  if(!englishOnly){
+    try {
+      const response=await fetcher('https://dict.minhqnd.com/api/v1/lookup?lang=en&word='+encodeURIComponent(key),{signal:requestSignal});
+      if(response.ok){
+        const value=await response.json();
+        const results=Array.isArray(value.results)?value.results.filter((result:any)=>Array.isArray(result.meanings)).map((result:any)=>({...result,meanings:result.meanings.filter((meaning:any)=>typeof meaning.definition==='string'&&meaning.definition.trim())})).filter((result:any)=>result.meanings.length):[];
+        if(value.exists&&results.length)entry={word:typeof value.word==='string'?value.word:key,results,source:'minhqnd'};
+      }
+    }catch{if(signal?.aborted)throw new DOMException('Lookup cancelled.','AbortError');}
+  }
   if(!entry){
     if(signal?.aborted)throw new DOMException('Lookup cancelled.','AbortError');
     let response:Response;
@@ -35,7 +38,7 @@ export async function lookupDictionary(word:string,signal?:AbortSignal,fetcher:t
     entry={word:key,results,source:'wiktionary'};
   }
   if(cache.size>=200)cache.delete(cache.keys().next().value!);
-  cache.set(key,entry);return entry;
+  cache.set(cacheKey,entry);return entry;
 }
 
 export function shortDictionaryExample(value:unknown){
@@ -47,8 +50,8 @@ export function vocabularyExample(item:{example?:string;exampleSource?:string}){
  return ['dictionary','manual'].includes(item.exampleSource||'')?shortDictionaryExample(item.example):'';
 }
 // Missing dictionary examples stay empty; passage context is never substituted.
-export async function lookupVocabulary(word:string,_context='') {
- const entry=await lookupDictionary(word);
+export async function lookupVocabulary(word:string,_context='',englishOnly=false) {
+ const entry=await lookupDictionary(word,undefined,fetch,englishOnly);
  const meanings=entry.results.flatMap(result=>result.meanings);
  const unique=[...new Set(meanings.map(meaning=>meaning.definition.trim()))];
  const parts=[...new Set(meanings.map(meaning=>meaning.pos?.trim()).filter((part):part is string=>!!part))];

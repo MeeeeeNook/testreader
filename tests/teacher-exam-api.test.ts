@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {once} from 'node:events';
+import {test} from 'node:test';
+import express from 'express';
+import {registerTeacherExam} from '../server/teacherExam';
+import {AssessmentError} from '../server/assessment';
+import {markFullExam} from '../server/fullExam';
+
+function memoryDb(){
+  const rows=new Map<string,any>();
+  const doc=(path:string)=>({
+    id:path.split('/').at(-1),path,
+    get:async()=>({id:path.split('/').at(-1),exists:rows.has(path),data:()=>rows.get(path)}),
+    create:async(value:any)=>{assert.ok(!rows.has(path)); rows.set(path,value);},
+    collection:(name:string)=>collection(path+'/'+name)
+  });
+  function collection(path:string) {
+    const select=async(filter?:(value:any)=>boolean)=>({
+      docs:await Promise.all([...rows.keys()].filter(k=>k.startsWith(path+'/')&&!k.slice(path.length+1).includes('/')&&(!filter||filter(rows.get(k)))).map(k=>doc(k).get()))
+    });
+    return {doc:(key:string)=>doc(path+'/'+key),get:()=>select(),where:(key:string,op:string,value:string)=>({get:()=>select(row=>row[key]===value)})};
+  }
+  let queue=Promise.resolve();
+  return {doc,collection,rows,getAll:(...refs:any[])=>Promise.all(refs.map(r=>r.get())),runTransaction(fn:any){
+    const next=queue.then(()=>fn({get:(ref:any)=>ref.get(),create:(ref:any,value:any)=>ref.create(value),update:(ref:any,value:any)=>rows.set(ref.path,{...rows.get(ref.path),...value})}));
+    queue=next.catch(()=>{});return next;
+  }};
+}
+
+test('teacher assignment supports a guest sitting, isolates the dashboard, and preserves the first submitted grade',async(t)=>{
+  const db=memoryDb(),app=express();
+  db.rows.set('teachers/teacher',{email:'teacher@example.com',active:true});
+  const parts:Record<string,any[]>={};
+  const keys=Object.fromEntries(Array.from({length:40},(_,i)=>[i+1,{answer:'key'}]));
+  for(const [skill,sections] of [['listening',4],['reading',3]] as const){
+    db.rows.set('tests/'+skill,{title:skill,skill,status:'published',questions:40,passages:sections});
+    parts[skill]=Array.from({length:sections},(_,i)=>{
+      const first=Math.floor(i*40/sections),end=Math.floor((i+1)*40/sections);
+      const numbers=Array.from({length:end-first},(_,n)=>first+n+1);
+      return {id:'part'+i,index:i,slots:Object.fromEntries(numbers.map(n=>[n,{type:'text',numbers:[n]}])),questions:numbers.map(n=>({number:n}))};
+    });
+  }
+  let grades=0;
+  app.use(express.json());
+  registerTeacherExam(app,{
+    backend:()=>({db}),
+    caller:async(req:any)=>{
+      const uid=req.headers['x-test-user'];
+      if(!uid)throw new AssessmentError(401,'Unauthorized');
+      return {db,identity:{uid,email:uid+'@example.com',email_verified:true},isAdmin:uid==='owner'};
+    },
+    grade:async(_db:any,request:any)=>{
+      grades++;return markFullExam({test:async id=>db.rows.get('tests/'+id),sections:async id=>parts[id],keys:async()=>({keys})},request);
+    },
+    apiError:(res:any,e:any)=>res.status(e.status||500).json({error:e.message})
+  });
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise<void>(done=>server.close(()=>done())));
+  const address=server.address();assert.ok(address&&typeof address==='object');
+  const call=async(action:string,body:any,user?:string)=>{
+    const res=await fetch('http://127.0.0.1:'+address.port+'/api/teacher-exam/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(user?{'x-test-user':user}:{})},body:JSON.stringify(body)});
+    return {status:res.status,body:await res.json()};
+  };
+  const options={dictionary:true,translation:false,tabs:true,fullscreen:false};
+  const config={listening:'listening',reading:'reading',options};
+  assert.equal((await call('create',config,'learner')).status,403);
+  assert.equal((await call('create',{...config,reading:'listening'},'teacher')).status,400);
+  const created=await call('create',config,'teacher');assert.equal(created.status,200);
+  const exam=created.body.id,secret=randomUUID(),attempt={exam,secret};
+  assert.equal((await call('list',{},'teacher')).body.exams[0].id,exam);
+  assert.deepEqual((await call('list',{},'owner')).body.exams,[]);
+  assert.equal((await call('dashboard',{exam},'owner')).status,403);
+  assert.equal((await call('dashboard',{exam})).status,401);
+  assert.deepEqual(Object.keys((await call('open',{exam})).body).sort(),['listening','options','reading','title']);
+  assert.equal((await call('join',{...attempt,name:'  '})).status,400);
+  assert.equal((await call('join',{...attempt,name:' Mai '})).status,200);
+  assert.equal((await call('join',{...attempt,name:'Mai'})).status,200);
+  assert.equal((await call('join',{...attempt,name:'Hoa'})).status,409);
+  const progress={...attempt,stage:'reading',answered:15,tabs:2,fullscreen:5,sequence:3};
+  assert.equal((await call('progress',{...progress,secret:randomUUID()})).status,404);
+  assert.equal((await call('progress',progress)).status,200);
+  assert.equal((await call('progress',{...progress,sequence:2,answered:1})).status,200);
+  assert.equal((await call('progress',{...progress,stage:'listening',sequence:4})).status,200);
+  const dashboard=async()=>(await call('dashboard',{exam},'teacher')).body;
+  const before=await dashboard();assert.deepEqual(before.options,options);assert.equal(before.attempts.length,1);
+  const student=before.attempts[0];assert.equal(student.name,'Mai');assert.equal(student.stage,'reading');assert.equal(student.answered,15);
+  assert.equal(student.tabs,2);assert.equal(student.fullscreen,0);
+  const submit={...attempt,listening:{1:'key'},reading:{1:'key',2:'key'}};
+  assert.equal((await call('finish',{...submit,reading:{41:'no'}})).status,400);
+  const [first,second]=await Promise.all([call('finish',submit),call('finish',{...submit,reading:{}})]);
+  const committed=first.status===200?first:second;
+  assert.deepEqual([first.status,second.status].sort(),[200,409]);
+  assert.equal(committed.body.listening.result.correct,1);
+  const original=first.status===200?submit:{...submit,reading:{}};
+  const gradingCalls=grades;
+  db.rows.delete('tests/reading');
+  const retry=await call('finish',original);assert.equal(retry.status,200);
+  assert.deepEqual(retry.body,committed.body);assert.equal(grades,gradingCalls);
+  await call('progress',{...progress,sequence:9});
+  const after=(await dashboard()).attempts[0];assert.equal(after.stage,'results');
+  assert.deepEqual(after.scores.reading,{correct:committed.body.reading.result.correct,band:committed.body.reading.band});
+  assert.equal(after.digest,undefined);
+});

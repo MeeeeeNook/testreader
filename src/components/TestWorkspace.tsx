@@ -44,6 +44,8 @@ import { firestoreAdapter } from "../services/firestoreAdapter";
 import { scoreTest, estimatedBand } from "../services/scoring";
 
 interface TestWorkspaceProps {
+  teacherOptions?: {dictionary:boolean;translation:boolean};
+  onAnswered?: (count:number)=>void;
   initialAttempt?: AttemptRecord;
   onStageComplete?:(submission:import('../services/fullExam').StageSubmission)=>Promise<void>;
   stageLabel?:string;
@@ -86,6 +88,8 @@ export const TestWorkspace: React.FC<TestWorkspaceProps> = (props) => {
  return <LoadedTestWorkspace key={props.sessionId} {...props} audioSources={sources||{}} audioReady={ready} audioProgress={loading}/>;
 };
 const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
+  teacherOptions,
+  onAnswered,
   onStageComplete,
   stageLabel,
   audioSources={},
@@ -109,6 +113,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
   const [volume,setVolume]=useState(.8),[audioSpeed,setAudioSpeed]=useState(4);
   const [dictionaryWord,setDictionaryWord]=useState<string|null>(null);
   const [dictionaryContext,setDictionaryContext]=useState(''),[dictionarySaveIntent,setDictionarySaveIntent]=useState(false);
+  const [translationText,setTranslationText]=useState('');
   const [showExport,setShowExport]=useState(false);
   const [paneWidth,setPaneWidth]=useState(50);
   const splitRef=useRef<HTMLDivElement>(null);
@@ -642,21 +647,23 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
     setSelectionBox(null);
   };
 
+  const dictionaryEnabled=teacherOptions?.dictionary ?? (mode!=='exam'||scored);
+  const englishOnly=teacherOptions?.translation===false;
   const openSelectionDictionary=(saveIntent:boolean)=>{
     if(!selectionBox)return;
-    if(mode==='exam'&&!scored){onNotify('Dictionary is disabled during an active exam.');return;}
+    if(!dictionaryEnabled){onNotify('Dictionary is disabled during an active exam.');return;}
     if(saveIntent&&!auth.currentUser){onNotify('Sign in to save vocabulary.');setSelectionBox(null);return;}
     setDictionaryContext(selectionBox.context);setDictionarySaveIntent(saveIntent);setDictionaryWord(selectionBox.text);setSelectionBox(null);
   };
   const savingWord=useRef(false);
   const handleSelectionWord=async()=>{
     if(!selectionBox||savingWord.current)return;
-    if(mode==='exam'&&!scored){onNotify('Dictionary is disabled during an active exam.');return;}
+    if(!dictionaryEnabled){onNotify('Dictionary is disabled during an active exam.');return;}
     if(!auth.currentUser){onNotify('Sign in to save vocabulary.');setSelectionBox(null);return;}
     const selected=selectionBox,owner=auth.currentUser.uid;
     savingWord.current=true;setSelectionBox(null);onNotify('Looking up “'+selected.text+'”…');
     try {
-      const item=await lookupVocabulary(selected.text,selected.context);
+      const item=await lookupVocabulary(selected.text,selected.context,englishOnly);
       if(auth.currentUser?.uid!==owner)return;
       await onSaveVocabulary(item);
     }catch(error){onNotify(error instanceof Error?error.message:'Could not save this word. Please retry.');}
@@ -697,9 +704,11 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
   const answeredCount = allQuestionNumbers.filter((n) =>
     Boolean(responses[n]?.trim()),
   ).length;
+  useEffect(()=>{onAnswered?.(answeredCount);},[onAnswered,answeredCount]);
 
   return (
     <div
+      translate={englishOnly?'no':undefined}
       className={`app ${test.skill==='listening'?'listening-workspace':''} ${mode === "exam" ? "exam-mode" : ""} ${scored ? "exam-finished" : ""}`}
       style={{ "--study-font-size": `${textSize}px` } as React.CSSProperties}
       onMouseUp={handleMouseUp}
@@ -757,7 +766,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
             <ShareButton compact path={introductionLink(test)} title={test.title}/>
             <button className="reader-icon" title="Print or download" aria-label="Print or download" disabled={mode==='exam'&&!scored&&!initialSolution} onClick={()=>setShowExport(true)}><Printer size={22}/></button>
             <button className="reader-icon" title="Report an issue" aria-label="Report an issue" onClick={()=>{setReportQuestion(currentPartNumbers[0]||1);setShowReportModal(true);}}><Bug size={22}/></button>
-            <button className="reader-icon" title="Dictionary" aria-label="Dictionary" disabled={mode==='exam'&&!scored} onClick={()=>{setDictionaryContext('');setDictionarySaveIntent(false);setDictionaryWord('');}}><BookOpen size={22}/></button>
+            <button className="reader-icon" title="Dictionary" aria-label="Dictionary" disabled={!dictionaryEnabled} onClick={()=>{setDictionaryContext('');setDictionarySaveIntent(false);setDictionaryWord('');}}><BookOpen size={22}/></button>
             <button className="reader-icon" title="Display settings" aria-label="Display settings" onClick={()=>setShowDisplayModal(true)}><Settings2 size={22}/></button>
             <button className="reader-icon" title="Notes and highlights" aria-label="Notes and highlights" aria-pressed={activeDrawer==='notes'} onClick={()=>setActiveDrawer(activeDrawer==='notes'?null:'notes')}><NotebookPen size={22}/></button>
           </div>
@@ -901,7 +910,8 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
         </footer>
       </main>
 
-      {dictionaryWord!==null&&<DictionaryPanel initialWord={dictionaryWord} sourceContext={dictionaryContext} saveIntent={dictionarySaveIntent} onClose={()=>setDictionaryWord(null)} onSave={onSaveVocabulary}/>}
+      {teacherOptions?.translation&&translationText&&<SelectionTranslation text={translationText} onClose={()=>setTranslationText('')}/>}
+      {dictionaryEnabled&&dictionaryWord!==null&&<DictionaryPanel englishOnly={englishOnly} initialWord={dictionaryWord} sourceContext={dictionaryContext} saveIntent={dictionarySaveIntent} onClose={()=>setDictionaryWord(null)} onSave={onSaveVocabulary}/>}
       {showExport&&<ExportDialog test={test} onClose={()=>setShowExport(false)} loadTranscripts={async()=>{if(isPreview)return Object.fromEntries(test.parts.map(p=>[p.id,p.passageHtml]));if(Object.keys(transcripts).length)return transcripts;const data=await assessmentRequest('/api/test-review',{...submissionPayload(),mode:'practice'});setTranscripts(data.transcripts||{});return data.transcripts||{};}} loadKeys={async()=>{if(isPreview)return Object.fromEntries(test.parts.flatMap(p=>p.questions.map(q=>[q.number,q])));const data=await assessmentRequest('/api/test-review',{...submissionPayload(),mode:'practice'});return data.keys||{};}}/>}
       {/* Floating Selection Tools */}
       {selectionBox && (
@@ -913,8 +923,9 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
         >
           <button onClick={handleSelectionHighlight}>Highlight</button>
           <button onClick={handleSelectionNote}>Note</button>
-          <button onClick={handleSelectionWord}>Save word</button>
-          <button onClick={handleSelectionDictionary}>Dictionary</button>
+          <button disabled={teacherOptions?.dictionary===false} onClick={handleSelectionWord}>Save word</button>
+          <button disabled={teacherOptions?.dictionary===false} onClick={handleSelectionDictionary}>Dictionary</button>
+          {teacherOptions?.translation&&<button onClick={()=>{setTranslationText(selectionBox.text);setSelectionBox(null);}}>Translate</button>}
         </div>
       )}
 
@@ -1142,3 +1153,31 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
   );
 };
 
+
+
+function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
+  const [translation,setTranslation]=useState('');
+  const [error,setError]=useState('');
+  const [retry,setRetry]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController();
+    setTranslation('');setError('');
+    async function translate(){
+      if(new TextEncoder().encode(text).length>500)throw Error('Select a shorter passage to translate.');
+      const query=new URLSearchParams({q:text,langpair:'en|vi'});
+      const response=await fetch('https://api.mymemory.translated.net/get?'+query,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])});
+      if(!response.ok)throw Error('Translation is unavailable. Please retry.');
+      const data=await response.json();
+      if(Number(data.responseStatus)!==200||typeof data.responseData?.translatedText!=='string'||!data.responseData.translatedText.trim())throw Error('Translation is unavailable. Please retry.');
+      if(!controller.signal.aborted)setTranslation(data.responseData.translatedText);
+    }
+    void translate().catch(e=>{if(!controller.signal.aborted)setError(e.message||'Translation is unavailable.');});
+    return ()=>controller.abort();
+  },[text,retry]);
+  return <Modal label="Vietnamese translation" className="reading-display-dialog" onClose={onClose}>
+    <div className="studio-modal-heading"><h2>Vietnamese translation</h2><button className="quiet-button" onClick={onClose}>Close</button></div>
+    <blockquote>{text}</blockquote>
+    {error?<p role="alert">{error} <button className="quiet-button" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>:<p role="status" lang={translation?'vi':'en'}>{translation||'Translating…'}</p>}
+    <small>Translation by MyMemory</small>
+  </Modal>;
+}

@@ -1,3 +1,4 @@
+import {registerTeacherExam} from './teacherExam';
 import {registerCatalogRoutes} from './catalogRoutes';
 import {registerTestPageRoutes} from './testPages';
 import {registerHistoryRoutes} from './historyRoutes';
@@ -122,6 +123,7 @@ registerCatalogRoutes(app,backend,apiError);
 registerHistoryRoutes(app,caller,assessmentStore,apiError);
 registerStudentRoutes(app,caller,backend,apiError);
 registerTeacherRoutes(app,caller,backend,apiError);
+registerTeacherExam(app,{caller,backend,apiError,grade:(db:any,body:any)=>markFullExam(assessmentStore(db),body)});
 registerWebsiteUIRoutes(app,caller,backend,apiError);
 registerTrashRoutes(app,caller,backend,apiError);
 registerMediaRoutes(app,async req=>{const identity=await caller(req);if(!identity.isAdmin)throw new AssessmentError(403,'Administrator access required.');return identity;},()=>backend().bucket);
