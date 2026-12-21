@@ -1,3 +1,4 @@
+import {planReadingStructure,type ReadingStructureCase} from './readingStructure';
 import {doc,FieldPath,getDocFromServer,runTransaction,type DocumentData,type DocumentReference,type DocumentSnapshot} from 'firebase/firestore';
 import {auth,db} from '../firebase';
 import {roleForIdentity} from './access';
@@ -116,4 +117,65 @@ export async function applyReadingPatch(batch:ReadingBatch,checkedTestIds:string
     progress?.(results.length,grouped.size);
   }
   return results;
+}
+
+async function readStructure(c:ReadingStructureCase,read:Reader){
+  const metaRef=doc(db,'tests',c.testId),keyRef=doc(db,'test_keys',c.testId);
+  const meta=value(await read(metaRef),'Reading test') as SourceMeta;
+  if(meta.id!==c.testId||meta.skill!=='reading'||meta.deletedAt||meta.updatedAt!==c.baselineUpdatedAt||
+    !Array.isArray(meta.sectionSummaries)||meta.sectionSummaries.length<1||meta.sectionSummaries.length>3||
+    meta.sectionSummaries.some(p=>!p||typeof p.id!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(p.id))) throw Error('This Reading test changed or its live section catalog is invalid.');
+  const sectionRefs=new Map(meta.sectionSummaries.map(s=>[s.id,doc(metaRef,'sections',s.id)]));
+  if(sectionRefs.size!==meta.sectionSummaries.length||!sectionRefs.has(c.sectionId))throw Error('The live section IDs no longer match.');
+  const [keys,parts]=await Promise.all([
+    read(keyRef).then(s=>value(s,'Private answer key')),
+    Promise.all([...sectionRefs.entries()].map(([id,ref])=>read(ref).then(s=>{
+      const part=value(s,'Reading section') as SourcePart;
+      if(part.id!==id||!Array.isArray(part.questions))throw Error('Live section identity is inconsistent.');
+      return part;
+    }))),
+  ]);
+  const plan=planReadingStructure(c,meta,parts,keys,readingPatchHtmlPolicy.safeExplanation);
+  return {meta,metaRef,keyRef,sectionRef:sectionRefs.get(c.sectionId)!,keys,plan};
+}
+export async function previewReadingStructure(cases:ReadingStructureCase[]):Promise<ReadingPatchCheck[]>{
+  const uid=ownerUid(),result:ReadingPatchCheck[]=[];
+  for(const c of cases){
+    requireSameOwner(uid);
+    try{
+      const {meta}=await readStructure(c,getDocFromServer);
+      result.push({testId:c.testId,title:String(meta.title||c.testId),editCount:c.questionNumbers.length,ready:true,message:'Ready to restore'});
+    }catch(error){result.push({testId:c.testId,title:c.testId,editCount:c.questionNumbers.length,ready:false,message:error instanceof Error?error.message:'Not verified.'});}
+  }
+  requireSameOwner(uid);return result;
+}
+export async function applyReadingStructure(cases:ReadingStructureCase[],checked:string[]):Promise<ReadingPatchCheck[]>{
+  const uid=ownerUid(),result:ReadingPatchCheck[]=[];
+  if(cases.length!==checked.length||new Set(checked).size!==cases.length||cases.some(c=>!checked.includes(c.testId)))throw Error('Every exact structural case must pass dry run first.');
+  for(const c of cases){
+    try{
+      requireSameOwner(uid);
+      const title=await runTransaction(db,async tx=>{
+        requireSameOwner(uid);
+        const {meta,metaRef,keyRef,sectionRef,keys,plan}=await readStructure(c,ref=>tx.get(ref));
+        const now=Math.max(Date.now(),meta.updatedAt+1);
+        const test={schemaVersion:1,skill:'reading',parts:plan.parts.map(part=>({...part,questions:part.questions.map(q=>{
+          const key=plan.privateChanges.get(q.number)??keys.keys?.[String(q.number)]??{};
+          return {...q,answer:String(key.answer??''),explanationHtml:String(key.explanationHtml??''),referenceQuote:String(key.referenceQuote??'')};
+        })}))} as EditableTest;
+        const hash=await contentHash(test);
+        requireSameOwner(uid);
+        tx.update(sectionRef,plan.sectionWrites);
+        for(const [number,fields] of plan.privateChanges)for(const [field,content] of Object.entries(fields)){
+          tx.update(keyRef,new FieldPath('keys',String(number),field),content);
+        }
+        tx.update(keyRef,{updatedAt:now});
+        tx.update(metaRef,{...plan.metadata,updatedAt:now,contentHash:hash});
+        return String(meta.title||c.testId);
+      });
+      firestoreAdapter.clearRoleCache();
+      result.push({testId:c.testId,title,editCount:c.questionNumbers.length,ready:true,message:'Restored'});
+    }catch(error){result.push({testId:c.testId,title:c.testId,editCount:c.questionNumbers.length,ready:false,message:error instanceof Error?error.message:'Not changed.'});}
+  }
+  return result;
 }
