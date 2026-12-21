@@ -1,3 +1,4 @@
+import {R2_IMAGE_NAME,R2_IMAGE_ROUTE} from '../src/services/r2ImagePath';
 import type {Express,Request,Response} from 'express';
 import {AssessmentError} from './assessment';
 import {readR2Config,objectUrl,presign,MediaStorageError,type R2Config} from './r2Storage';
@@ -5,10 +6,15 @@ import {readR2Config,objectUrl,presign,MediaStorageError,type R2Config} from './
 export function managedMedia(value:unknown,config:R2Config|null,bucketName:string):Set<string>{
  const found=new Set<string>();
  const walk=(v:unknown)=>{
-  if(typeof v==='string')for(const raw of v.match(/https:\/\/[^\s<>"']+/g)||[]){
+  if(typeof v==='string'){
+   if(config)for(const match of v.matchAll(/\bsrc=["'](\/api\/media\/images\/[^"']+)["']/g)){
+    const name=match[1].slice(R2_IMAGE_ROUTE.length);if(R2_IMAGE_NAME.test(name))found.add('r2:images/'+name);
+   }
+   for(const raw of v.match(/https:\/\/[^\s<>"']+/g)||[]){
    try{const url=new URL(raw.replace(/&amp;/g,'&'));if(config&&url.origin===new URL(config.publicUrl).origin&&url.pathname.startsWith(new URL(config.publicUrl).pathname.replace(/\/$/,'')+'/')){const prefix=new URL(config.publicUrl).pathname.replace(/\/$/,'')+'/';const key=decodeURIComponent(url.pathname.slice(prefix.length));if(/^(audio|images)\/[a-f0-9]{64}\.[a-z0-9]{2,5}$/.test(key))found.add('r2:'+key)}
     const match=/^\/v0\/b\/([^/]+)\/o\/(.+)$/.exec(url.pathname);if(url.hostname==='firebasestorage.googleapis.com'&&match&&decodeURIComponent(match[1])===bucketName){const key=decodeURIComponent(match[2]);if(/^(?:media\/(?:audio|images)\/|tests\/[\w-]+\/images\/)/.test(key)&&!key.includes('..'))found.add('firebase:'+key)}
    }catch{}
+   }
   }else if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object')Object.values(v).forEach(walk);
  };walk(value);return found;
 }

@@ -1,3 +1,4 @@
+import { storedR2ImagePath } from './r2ImagePath';
 import {normalizePassageHeadings} from './passageFormatting';
 import type {ImportProgressCallback} from './importProgress';
 import { passageTitle } from "./passageTitle";
@@ -281,9 +282,15 @@ export function repairQuestions(raw: string): DocumentFragment {
   return root;
 }
 
+type LayoutImageOptions = {
+  stored?: boolean;
+  previewUrls?: ReadonlySet<string>;
+};
+
 export function safeContent(
   root: Node,
   assets: Record<string, string> = {},
+  imageOptions: LayoutImageOptions = {},
 ): Node {
   function copy(node: Node): Node {
     if (node.nodeType === Node.TEXT_NODE)
@@ -317,8 +324,12 @@ export function safeContent(
     }
     if (el.tagName === "IMG") {
       const src = el.getAttribute("src") || "";
-      const name = src.split(/[?#]/)[0].split("/").at(-1) || "";
-      let cached = assets[src] || assets[name];
+      const path = src.split(/[?#]/)[0].replace(/\\/g, "/").replace(/^\.\//, "");
+      let decoded = path;
+      try { decoded = decodeURIComponent(path); } catch { /* a literal % is legal in a local filename */ }
+      const name = decoded.split("/").at(-1) || "";
+      const matched = [src, decoded, path, name].find(key => Object.hasOwn(assets, key));
+      let cached = matched === undefined ? undefined : assets[matched];
       if (
         !cached &&
         /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(src) &&
@@ -328,6 +339,8 @@ export function safeContent(
       }
       if (!cached && /^https:\/\/firebasestorage\.googleapis\.com\//i.test(src))
         cached = src;
+      if (!cached && imageOptions.stored) cached = storedR2ImagePath(src);
+      if (!cached && src.startsWith("blob:") && imageOptions.previewUrls?.has(src)) cached = src;
       if (!cached) {
         const span = document.createElement("span");
         span.className = "source-image-missing";
@@ -336,7 +349,8 @@ export function safeContent(
       }
       const img = document.createElement("img");
       img.src = cached;
-      img.alt = el.getAttribute("alt") || "Reading test diagram";
+      img.alt = el.getAttribute("alt") || "Test diagram";
+      img.setAttribute("referrerpolicy", "no-referrer");
       return img;
     }
 
@@ -361,6 +375,7 @@ export function safeContent(
 
     if(supported&&dest.nodeType===1){
       const styled=dest as HTMLElement;
+      if(el.tagName==='SPAN' && el.classList.contains('source-image-missing')) styled.classList.add('source-image-missing');
       if(el.tagName==='A'){const href=el.getAttribute('href')||'';if(/^(https?:\/\/|mailto:)/i.test(href)){styled.setAttribute('href',href);styled.setAttribute('rel','noopener noreferrer');}}
       if(el.tagName==='OL'){const start=Number(el.getAttribute('start'));if(start>0&&start<10000)styled.setAttribute('start',String(start));}
       const family=el.style?.fontFamily?.replace(/["']/g,'');if(['Arial','Georgia','Times New Roman','Verdana'].includes(family))styled.style.fontFamily=family;
@@ -376,7 +391,7 @@ export function safeContent(
   return copy(root);
 }
 
-export function cleanLayout(raw: string): string {
+export function cleanLayout(raw: string, previewImageUrls?: ReadonlySet<string>): string {
   const template = document.createElement("template");
   template.innerHTML = raw || "";
   const root = template.content;
@@ -396,7 +411,7 @@ export function cleanLayout(raw: string): string {
   }
 
   const container = document.createElement("div");
-  container.append(safeContent(root));
+  container.append(safeContent(root, {}, {stored: true, previewUrls: previewImageUrls}));
   let html = container.innerHTML;
   for (const p of placeholders) {
     html = html.replace(
@@ -919,13 +934,13 @@ export async function collectFiles(
   files: File[],
   onProgress?:ImportProgressCallback,
 ): Promise<{
-  candidates: { source: string; name: string; archive?: string }[];
-  images: { name: string; url: string; blob: Blob; archive?: string }[];
+  candidates: { source: string; name: string; assetPath: string; archive?: string }[];
+  images: { name: string; url: string; blob: Blob; assetPath?: string; archive?: string }[];
   recordings: { name: string; url: string; blob: Blob; archive?: string }[];
   errors: string[];
 }> {
-  const candidates: { source: string; name: string; archive?: string }[] = [];
-  const images: { name: string; url: string; blob: Blob; archive?: string }[] = [];
+  const candidates: { source: string; name: string; assetPath: string; archive?: string }[] = [];
+  const images: { name: string; url: string; blob: Blob; assetPath?: string; archive?: string }[] = [];
   const recordings: { name: string; url: string; blob: Blob; archive?: string }[] = [];
   const errors: string[] = [];
   let totalSize = 0, sourceSize = 0;
@@ -959,7 +974,7 @@ export async function collectFiles(
             throw new Error(
               "Import is too large. Add test ZIPs in smaller groups.",
             );
-          candidates.push({ source: s, name: name + "/" + entry.name, archive:name });
+          candidates.push({ source: s, name: name + "/" + entry.name, archive:name, assetPath:entry.name });
         } else if (/\.zip$/.test(lower)) {
           await processZip(
             await entry.async("uint8array"),
@@ -974,6 +989,7 @@ export async function collectFiles(
             url: URL.createObjectURL(blob),
             blob,
             archive:name,
+            assetPath:entry.name,
           });
         } else if(audioExtension.test(lower)) {
           const bytes=await entry.async('uint8array',progress);totalSize+=bytes.length;
@@ -1002,12 +1018,15 @@ export async function collectFiles(
         candidates.push({
           source: await f.text(),
           name: f.webkitRelativePath || f.name,
+          assetPath: f.webkitRelativePath || f.name,
         });
-      } else if (f.type.startsWith("image/")) {
+      } else if (/\.(png|jpe?g|webp|gif)$/i.test(f.name)) {
+        const blob = new Blob([f], {type:/\.png$/i.test(f.name)?'image/png':/\.webp$/i.test(f.name)?'image/webp':/\.gif$/i.test(f.name)?'image/gif':'image/jpeg'});
         images.push({
           name: f.name,
-          url: URL.createObjectURL(f),
-          blob: f,
+          url: URL.createObjectURL(blob),
+          blob,
+          assetPath: f.webkitRelativePath || f.name,
         });
       } else if(audioExtension.test(f.name)) {
         const blob=new Blob([f],{type:audioMime(f.name)});
