@@ -268,3 +268,4 @@
 .teacher-tests-link>span{flex:1;display:grid;gap:.15rem}
 .teacher-tests-link small{color:var(--muted,#5f6b65)}
 .teacher-tests-link:hover strong{text-decoration:underline}
+#teacher-exam-controls tbody th{font-size:inherit;font-weight:600;text-transform:none;letter-spacing:0;color:inherit;white-space:nowrap}
