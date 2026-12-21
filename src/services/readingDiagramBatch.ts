@@ -4,6 +4,7 @@ import type {SourceMeta,SourcePart} from './readingPatch';
 
 const MAX_PNG=45*1024;
 export const DIAGRAM_BATCH_MAX_BYTES=3*1024*1024;
+export type DiagramBatchSkill='reading'|'listening';
 export type DiagramBatchItem={
  testId:string;sectionId:string;baselineUpdatedAt:number;
  filename:string;before:string;alt:string;pngBase64:string;evidence:string;
@@ -15,12 +16,12 @@ const text=(x:unknown,length:number):x is string=>typeof x==='string'&&x.length<
 const single=(x:unknown,length:number):x is string=>text(x,length)&&!/[\x00-\x1f\x7f]/.test(x);
 const titleKeys=['testId','sectionId','baselineUpdatedAt','filename','before','alt','pngBase64','evidence'];
 
-export function parseDiagramBatch(input:string):DiagramBatchItem[]{
+export function parseDiagramBatch(input:string,skill:DiagramBatchSkill='reading'):DiagramBatchItem[]{
  if(new TextEncoder().encode(input).length>DIAGRAM_BATCH_MAX_BYTES)throw Error('Use a diagram review file no larger than 3 MiB.');
  const value:unknown=JSON.parse(input.replace(/^\uFEFF/,''));
  if(!record(value)||Object.keys(value).some(k=>!['format','version','items'].includes(k))||
-  value.format!=='ielts-reading-diagram-batch'||value.version!==1||!Array.isArray(value.items)||
-  value.items.length<1||value.items.length>10)throw Error('Expected 1–10 reviewed Reading diagrams.');
+  value.format!=='ielts-'+skill+'-diagram-batch'||value.version!==1||!Array.isArray(value.items)||
+  value.items.length<1||value.items.length>10)throw Error('Expected 1–10 reviewed '+(skill==='listening'?'Listening':'Reading')+' diagrams.');
  const seen=new Set<string>(),revisions=new Map<string,number>();
  for(const row of value.items){
   if(!record(row)||Object.keys(row).length!==titleKeys.length||Object.keys(row).some(k=>!titleKeys.includes(k)))throw Error('Unexpected diagram review fields.');
@@ -53,10 +54,11 @@ export function groupDiagramBatch(items:PreparedDiagramBatchItem[]){
  return groups;
 }
 
-export function planDiagramBatch(items:PreparedDiagramBatchItem[],meta:SourceMeta,parts:SourcePart[]){
+export function planDiagramBatch(items:PreparedDiagramBatchItem[],meta:SourceMeta,parts:SourcePart[],skill:DiagramBatchSkill='reading'){
+ if(skill==='listening'&&meta.status!=='published')throw Error('Only published Listening tests can receive diagram patches.');
  const questionHtml=new Map<string,string>();
  for(const row of items){
-  if(meta.id!==row.testId||meta.skill!=='reading'||meta.deletedAt||meta.updatedAt!==row.baselineUpdatedAt)throw Error('The Reading test changed since it was reviewed.');
+  if(meta.id!==row.testId||meta.skill!==skill||meta.deletedAt||meta.updatedAt!==row.baselineUpdatedAt)throw Error('The test or skill changed since it was reviewed.');
   const original=parts.find(part=>part.id===row.sectionId);
   if(!original||original.questionHtml!==row.before)throw Error('The question layout no longer matches the reviewed copy.');
   const part={...original,questionHtml:questionHtml.get(row.sectionId)??original.questionHtml} as EditablePart;

@@ -1,8 +1,9 @@
 import {useRef,useState} from 'react';
-import {DIAGRAM_BATCH_MAX_BYTES,parseDiagramBatch,prepareDiagramBatch,type PreparedDiagramBatchItem} from '../services/readingDiagramBatch';
+import {DIAGRAM_BATCH_MAX_BYTES,parseDiagramBatch,prepareDiagramBatch,type DiagramBatchSkill,type PreparedDiagramBatchItem} from '../services/readingDiagramBatch';
 import type {ReadingPatchCheck} from '../services/readingPatchClient';
 
 export function AdminDiagramBatchPanel({onApplied}:{onApplied?:()=>Promise<void>}){
+ const [skill,setSkill]=useState<DiagramBatchSkill>('reading');
  const [items,setItems]=useState<PreparedDiagramBatchItem[]>([]),[checked,setChecked]=useState<ReadingPatchCheck[]>([]),[written,setWritten]=useState<ReadingPatchCheck[]>([]);
  const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const pending=useRef(false);
@@ -12,21 +13,28 @@ export function AdminDiagramBatchPanel({onApplied}:{onApplied?:()=>Promise<void>
   try{await action();}catch(e){setError(e instanceof Error?e.message:'Reading diagram action failed.');}
   finally{pending.current=false;setBusy(false);}
  };
+ const reset=()=>{setItems([]);setChecked([]);setWritten([]);setConfirmed(false);setError('');};
+ const skillLabel=skill==='listening'?'Listening':'Reading';
  return <details className="studio-panel">
-  <summary>Replace reviewed Reading diagrams in batch</summary>
+  <summary>Replace reviewed Reading or Listening diagrams in batch</summary>
   <p>Choose a reviewed diagram JSON with up to 10 PNGs (45 KiB each). Dry run checks the exact live notice and test version. It does not save anything.</p>
-  <label className="studio-field">Reading diagram review JSON
+  <label className="studio-field">Diagram skill
+   <select value={skill} disabled={busy} onChange={e=>{setSkill(e.target.value as DiagramBatchSkill);reset();}}>
+    <option value="reading">Reading</option><option value="listening">Listening</option>
+   </select>
+  </label>
+  <label className="studio-field">{skillLabel} diagram review JSON
    <input type="file" accept=".json,application/json" disabled={busy} onChange={event=>{
     const file=event.currentTarget.files?.[0];event.currentTarget.value='';
-    setItems([]);setChecked([]);setWritten([]);setConfirmed(false);setError('');
+    reset();
     if(file)void run(async()=>{
      if(file.size>DIAGRAM_BATCH_MAX_BYTES)throw Error('Choose JSON no larger than 3 MiB.');
-     setItems(await prepareDiagramBatch(parseDiagramBatch(await file.text())));
+     setItems(await prepareDiagramBatch(parseDiagramBatch(await file.text(),skill)));
     });
    }}/>
   </label>
   {error&&<p role="alert">{error}</p>}
-  {busy&&<p role="status">Checking Reading diagrams…</p>}
+  {busy&&<p role="status">Checking diagrams…</p>}
   {!!items.length&&<>
    <details><summary>Review {items.length} replacements and source notes</summary>
     <ol>{items.map(row=><li key={row.testId+':'+row.sectionId+':'+row.filename}>
@@ -38,15 +46,15 @@ export function AdminDiagramBatchPanel({onApplied}:{onApplied?:()=>Promise<void>
    </details>
    <button type="button" className="studio-secondary" disabled={busy||!!written.length} onClick={()=>void run(async()=>{
     setChecked([]);setConfirmed(false);
-    const {previewReadingDiagrams}=await import('../services/readingPatchClient');
-    setChecked(await previewReadingDiagrams(items));
+    const {previewReviewedDiagrams}=await import('../services/readingPatchClient');
+    setChecked(await previewReviewedDiagrams(items,skill));
    })}>Dry run diagrams</button>
    {!!checked.length&&!written.length&&<ul>{checked.map(row=><li key={row.testId}>{row.title} ({row.editCount}): {row.message}</li>)}</ul>}
    {!!checked.length&&!written.length&&checked.every(row=>row.ready)&&<>
     <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/> I reviewed these diagrams and want to replace these exact live notices.</label>
     <button type="button" className="studio-primary" disabled={busy||!confirmed} onClick={()=>void run(async()=>{
-     const {applyReadingDiagrams}=await import('../services/readingPatchClient');
-     const result=await applyReadingDiagrams(items,checked.map(row=>row.testId));setWritten(result);setConfirmed(false);
+     const {applyReviewedDiagrams}=await import('../services/readingPatchClient');
+     const result=await applyReviewedDiagrams(items,skill,checked.map(row=>row.testId));setWritten(result);setConfirmed(false);
      if(result.some(row=>row.ready))await onApplied?.();
     })}>Apply reviewed diagrams</button>
    </>}

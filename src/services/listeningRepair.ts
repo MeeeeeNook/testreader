@@ -1,0 +1,78 @@
+export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml';questionNumber?:number;before:string;after:string;evidence:string};
+export type ListeningBatch={edits:ListeningEdit[]};
+export const listeningRepairMax=512_000;
+const chars=(v:unknown,n:number):v is string=>typeof v==='string'&&v.length<=n;
+const ident=(v:string)=>/^[\w-]{1,128}$/.test(v);
+export function parseListeningRepair(raw:string):ListeningBatch {
+ if(raw.length>listeningRepairMax)throw Error('Review JSON is too large.');
+ const data=JSON.parse(raw);
+ if(data?.format!=='ielts-listening-review'||data.version!==1||!Array.isArray(data.edits)||!data.edits.length||data.edits.length>100)throw Error('Expected IELTS Listening review v1 with 1–100 edits.');
+ const seen=new Set<string>(),revisions=new Map<string,number>();
+ const edits=data.edits.map((e:ListeningEdit)=>{
+  if(!e||!chars(e.testId,128)||!ident(e.testId)||!chars(e.sectionId,128)||!ident(e.sectionId)||!Number.isSafeInteger(e.baselineUpdatedAt)||e.baselineUpdatedAt<=0||
+  !['answer','questionHtml','passageHtml'].includes(e.field)||!chars(e.before,100000)||!chars(e.after,100000)||e.before===e.after||!chars(e.evidence,3000)||!e.evidence.trim())throw Error('Invalid or unchanged Listening edit.');
+  if(e.field==='answer'){
+   if(!Number.isSafeInteger(e.questionNumber)||e.questionNumber!<1||e.questionNumber!>100||!e.after.trim()||e.after.length>300||/[<>\x00-\x1f]/.test(e.after))throw Error('Invalid answer-key value.');
+  }else if(e.questionNumber!==undefined)throw Error('Section edits must not include a question number.');
+  const key=[e.testId,e.sectionId,e.field,e.questionNumber].join('/');
+  if(seen.has(key)||(revisions.has(e.testId)&&revisions.get(e.testId)!==e.baselineUpdatedAt))throw Error('Duplicate target or conflicting revision in review file.');
+  seen.add(key);revisions.set(e.testId,e.baselineUpdatedAt);
+  return {...e};
+ });
+ return {edits};
+}
+export function groupListeningRepairs(batch:ListeningBatch) {
+ const out=new Map<string,ListeningEdit[]>();
+ for(const e of batch.edits)out.set(e.testId,[...(out.get(e.testId)||[]),e]);
+ return out;
+}
+type Section={id:string;questions?:{number:number}[];slots?:Record<string,{numbers:number[]}>;questionHtml?:string;passageHtml?:string};
+export type ListeningMeta={id:string;skill:string;title?:string;updatedAt:number;deletedAt?:unknown;sectionSummaries?:{id:string}[]};
+type Keys={keys?:Record<string,{answer?:string}>;transcripts?:Record<string,string>};
+const transcriptTags=/^<\/p>$|^<\/?(?:span|strong|b|em|i|u|br|p)>$|^<p style="text-align: justify;">$|^<span style="font-size: (?:18|20|22)px;">$/i;
+function safeTranscript(html:string) {
+ return html.replace(/<[^<>]*>/g,tag=>{
+  if(!transcriptTags.test(tag))return '<';
+  return '';
+ }).indexOf('<')===-1;
+}
+// Strip only boundary spaces, not any transcript characters or tags.
+const trim=(s:string)=>s.trim();
+function shortTextEdit(before:string,after:string) {
+ let start=0,tail=0;
+ while(start<before.length&&start<after.length&&before[start]===after[start])start++;
+ while(tail<before.length-start&&tail<after.length-start&&before[before.length-1-tail]===after[after.length-1-tail])tail++;
+ const removed=before.slice(start,before.length-tail),added=after.slice(start,after.length-tail);
+ return removed.length+added.length<=260&&!/[<>]/.test(removed+added);
+}
+export function planListeningRepairs(edits:ListeningEdit[],meta:ListeningMeta,sections:Map<string,Section>,keys:Keys,isTextOnly:(before:string,after:string)=>boolean){
+ if(!edits.length||meta.skill!=='listening'||meta.deletedAt||edits.some(e=>e.testId!==meta.id||e.baselineUpdatedAt!==meta.updatedAt))throw Error('Not an editable Listening test or the catalogue revision changed.');
+ const privateEdits:ListeningEdit[]=[],publicEdits:ListeningEdit[]=[], moves:ListeningEdit[]=[];
+ const editedAnswers=new Set<number>();
+ for(const e of edits) {
+  const part=sections.get(e.sectionId);
+  if(!part||part.id!==e.sectionId)throw Error('Section identity does not match '+e.sectionId+'.');
+  if(e.field==='answer') {
+   const n=e.questionNumber!;
+   if(editedAnswers.has(n)||!part.questions?.some(q=>q.number===n)||!Object.values(part.slots||{}).some(s=>s.numbers.includes(n))||keys.keys?.[n]?.answer!==e.before)throw Error('Answer Q'+n+' or its answer slot changed.');
+   editedAnswers.add(n);privateEdits.push(e);
+  } else if(e.field==='questionHtml') {
+   if(part.questionHtml!==e.before||!shortTextEdit(e.before,e.after)||!isTextOnly(e.before,e.after))throw Error('Question wording no longer matches or would change the layout.');
+   publicEdits.push(e);
+  } else {
+   const stored=keys.transcripts?.[e.sectionId];
+   if((stored??'')!==e.before||!safeTranscript(e.before)||!safeTranscript(e.after))throw Error('Private transcript changed or contains unsupported formatting.');
+   if(e.before||!e.after||part.passageHtml!==e.after)moves.push(e);
+   privateEdits.push(e);
+  }
+ }
+ if(moves.length){
+  if(moves.length!==2)throw Error('Transcript relocation requires an exact paired move between two parts.');
+  const from=moves.find(e=>trim(e.before).startsWith(trim(e.after))&&trim(e.after).length<trim(e.before).length);
+  const to=moves.find(e=>trim(e.after).startsWith(trim(e.before))&&trim(e.after).length>trim(e.before).length);
+  if(!from||!to||from.sectionId===to.sectionId||!from.after.trim()||!to.before.trim())throw Error('Existing transcript text must be preserved in order.');
+  const tail=trim(trim(from.before).slice(trim(from.after).length));
+  if(!tail.startsWith('<p')||!tail.endsWith('</p>')||tail!==trim(trim(to.after).slice(trim(to.before).length)))throw Error('Only the exact original transcript tail may be moved.');
+ }
+ return {privateEdits,publicEdits};
+}

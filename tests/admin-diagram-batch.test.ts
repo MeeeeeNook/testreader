@@ -45,3 +45,28 @@ test('batch rejects injected layout overrides, repeats, bad base64 and mixed bas
  assert.throws(()=>parseDiagramBatch(batch([row,{...row,filename:'two.jpg',baselineUpdatedAt:101}])),/one baseline revision/);
  await assert.rejects(prepareDiagramBatch(parseDiagramBatch(batch([{...row,pngBase64:Buffer.alloc(45).toString('base64')}])) ,decode),/not a PNG/);
 });
+
+test('Listening diagram format only applies to a published Listening section and leaves its audio intact',async()=>{
+ const dom=new JSDOM('<!doctype html>');
+ Object.assign(globalThis,{document:dom.window.document,Node:dom.window.Node});
+ try{
+  const listeningBatch=JSON.stringify({format:'ielts-listening-diagram-batch',version:1,items:[row]});
+  assert.throws(()=>parseDiagramBatch(listeningBatch,'reading'),/reviewed Reading diagrams/);
+  assert.throws(()=>parseDiagramBatch(batch([row]),'listening'),/reviewed Listening diagrams/);
+  const prepared=await prepareDiagramBatch(parseDiagramBatch(listeningBatch,'listening'),decode);
+  const test={...meta,skill:'listening',status:'published',sectionSummaries:[{id:'p0'},{id:'p1'},{id:'p2'},{id:'p3'}]};
+  const part={...p0,audio:'https://media.example/same.mp3',audioStart:0,audioEnd:123.25,position:1};
+  const sections=[part,p1,{...p1,id:'p2',index:2},{...p1,id:'p3',index:3}];
+  const result=planDiagramBatch(prepared,test,sections,'listening');
+  assert.match(result.questionHtml.get('p0')!,/data:image\/png;base64,/);
+  assert.doesNotMatch(result.questionHtml.get('p0')!,/Diagram not cached \(one.png\)/);
+  assert.match(result.questionHtml.get('p0')!,/Diagram not cached \(two.jpg\)/);
+  assert.deepEqual({...result.parts[0],questionHtml:part.questionHtml},part);
+  assert.equal(result.parts[3],sections[3]);
+  assert.throws(()=>planDiagramBatch(prepared,{...test,status:'draft'},sections,'listening'),/Only published Listening/);
+  assert.throws(()=>planDiagramBatch(prepared,{...test,deletedAt:1},sections,'listening'),/skill changed/);
+  assert.throws(()=>planDiagramBatch(prepared,{...test,skill:'reading'},sections,'listening'),/skill changed/);
+  assert.throws(()=>planDiagramBatch(prepared,test,sections,'reading'),/skill changed/);
+  assert.throws(()=>planDiagramBatch(prepared,{...test,updatedAt:101},sections,'listening'),/changed since/);
+ }finally{dom.window.close();}
+});

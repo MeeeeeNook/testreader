@@ -1,4 +1,5 @@
 import {AdminCoverAssignmentPanel} from "./AdminCoverAssignmentPanel";
+import {ListeningRepairPanel} from "./ListeningRepairPanel";
 import {ReadingRepairPanel} from "./ReadingRepairPanel";
 import {AdminDashboard} from './AdminDashboard';
 import {downloadCsv} from '../services/adminTools';
@@ -392,6 +393,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           {section === "folders" && <FolderManager tests={tests} folders={folders} value={collectionFilter} skill={skillFilter==='listening'?'listening':'reading'} onSkillChange={skill=>{setSkillFilter(skill);setCollectionFilter('');setSelected([]);}} onOpen={id=>{setCollectionFilter(id);setSelected([]);}} onChange={onFolderChange} onMoveTests={onSetCollection} onCopyTests={onCopyTests} selectedTests={selected} onClearTests={()=>setSelected([])} onDelete={onDeleteFolders|| (async()=>{throw new Error("Folder saving unavailable.");})}>{renderTestList()}</FolderManager>}
           {section!=="folders"&&renderTestList()}
           {section==="tests"&&<ReadingRepairPanel onApplied={onReadingRepairsApplied}/>}
+          {section==="tests"&&<ListeningRepairPanel onApplied={onReadingRepairsApplied}/>}
           {section==="tests"&&<AdminCoverAssignmentPanel onApplied={onReadingRepairsApplied}/>}
         </div>
       )}

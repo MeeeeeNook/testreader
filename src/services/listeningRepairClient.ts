@@ -1,0 +1,56 @@
+import {doc,FieldPath,getDocFromServer,runTransaction,type DocumentReference,type DocumentSnapshot} from 'firebase/firestore';
+import {auth,db} from '../firebase';
+import {roleForIdentity} from './access';
+import {firestoreAdapter} from './firestoreAdapter';
+import {readingPatchHtmlPolicy,type ReadingPatchCheck} from './readingPatchClient';
+import {groupListeningRepairs,planListeningRepairs,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
+type Reader=(ref:DocumentReference)=>Promise<DocumentSnapshot>;
+function owner(uid?:string) {
+ const user=auth.currentUser;
+ if(!user||roleForIdentity(user)!=='admin'||(uid&&uid!==user.uid))throw Error('Sign in again as the verified owner.');
+ return user.uid;
+}
+async function readPlan(testId:string,edits:ListeningEdit[],read:Reader){
+ const metaRef=doc(db,'tests',testId),keyRef=doc(db,'test_keys',testId);
+ const [m,k]=await Promise.all([read(metaRef),read(keyRef)]);
+ if(!m.exists()||!k.exists())throw Error('Listening test or private key document is missing.');
+ const meta=m.data() as ListeningMeta;
+ const known=new Set(meta.sectionSummaries?.map(s=>s.id));
+ if(edits.some(e=>!known.has(e.sectionId)))throw Error('Review part is no longer in the Listening catalogue.');
+ const refs=new Map([...new Set(edits.map(e=>e.sectionId))].map(id=>[id,doc(metaRef,'sections',id)]));
+ const parts=new Map(await Promise.all([...refs].map(async ([id,ref])=>{
+  const p=await read(ref);
+  if(!p.exists())throw Error('Listening part '+id+' is missing.');
+  return [id,p.data()] as const;
+ })));
+ const plan=planListeningRepairs(edits,meta,parts as Parameters<typeof planListeningRepairs>[2],k.data(),readingPatchHtmlPolicy.isTextOnly);
+ return {meta,metaRef,keyRef,refs,plan};
+}
+export async function reviewListeningRepair(batch:ListeningBatch,checkedIds?:string[]):Promise<ReadingPatchCheck[]> {
+ const uid=owner(),grouped=groupListeningRepairs(batch);
+ if(checkedIds&&(checkedIds.length!==grouped.size||new Set(checkedIds).size!==grouped.size||checkedIds.some(id=>!grouped.has(id))))throw Error('Every test in this exact file must pass its dry run first.');
+ const result:ReadingPatchCheck[]=[];
+ for(const [testId,edits] of grouped){
+  owner(uid);
+  try{
+   const title=!checkedIds?(await readPlan(testId,edits,getDocFromServer)).meta.title:
+    await runTransaction(db,async tx=>{
+     owner(uid);
+     const {meta,metaRef,keyRef,refs,plan}=await readPlan(testId,edits,ref=>tx.get(ref));
+     const updatedAt=Math.max(Date.now(),meta.updatedAt+1);
+     owner(uid);
+     for(const e of plan.publicEdits)tx.update(refs.get(e.sectionId)!,{questionHtml:e.after});
+     for(const e of plan.privateEdits){
+      const path=e.field==='answer'?new FieldPath('keys',String(e.questionNumber),'answer'):new FieldPath('transcripts',e.sectionId);
+      tx.update(keyRef,path,e.after);
+     }
+     if(plan.privateEdits.length)tx.update(keyRef,{updatedAt});
+     tx.update(metaRef,{updatedAt});
+     return meta.title;
+    });
+   if(checkedIds)firestoreAdapter.clearRoleCache();
+   result.push({testId,title:title||testId,editCount:edits.length,ready:true,message:checkedIds?'Applied':'Ready'});
+  }catch(error){result.push({testId,title:testId,editCount:edits.length,ready:false,message:error instanceof Error?error.message:'Not changed.'});}
+ }
+ owner(uid);return result;
+}
