@@ -1,3 +1,4 @@
+import {AdminListeningAudioAssignments} from './AdminListeningAudioAssignments';
 import {useRef,useState} from 'react';
 import {Cam16ListeningRestore} from './Cam16ListeningRestore';
 import {listeningRepairMax,parseListeningRepair,type ListeningBatch} from '../services/listeningRepair';
@@ -13,7 +14,7 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
   try{await action();}catch(e){setError(e instanceof Error?e.message:'Listening repair did not complete.');}
   finally{pending.current=false;setBusy(false);}
  }
- return <details className="studio-panel">
+ return <><details className="studio-panel">
    <summary>Apply reviewed Listening repairs</summary>
    <p>Dry run checks this file against the current tests and writes nothing. Only the reviewed answer keys, short wording edits, and exact private transcript moves are supported. Audio, images, and answer controls are not changed by JSON reviews.</p>
    <Cam16ListeningRestore onApplied={onApplied}/>
@@ -48,5 +49,5 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
       <ul>{(applied||checked).map(r=><li key={r.testId}>{r.title}: {r.message}</li>)}</ul>
      </div>}
    </>}
- </details>;
+ </details><AdminListeningAudioAssignments onApplied={onApplied}/></>;
 }
