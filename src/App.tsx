@@ -23,6 +23,7 @@ import {testLink,resolveTestLink} from "./services/testLinks";
 import {folderLocation,folderDeletion,trashFolders,restoreFolders,reconcileLibrary,organizationPatch,type LibraryFolder} from "./services/folders";
 import {contentHash,mediaDigests,contentMatch} from "./services/importIdentity";
 import {AdminSidebar} from './components/AdminSidebar';
+import {AdminCatalogGate} from './components/AdminCatalogGate';
 import {ImportPreview} from './components/ImportPreview';
 import {switchImportSkill,prepareImport,disposeImport,replaceImportAssets,type ImportPlan,type ImportCandidate} from './services/importPreview';
 import { PortalHeader } from "./components/PortalHeader";
@@ -101,6 +102,8 @@ export default function App() {
   const [pageError, setPageError] = useState("");
   const [catalogLoaded,setCatalogLoaded]=useState(false);
   const [catalogError, setCatalogError] = useState("");
+  const [adminCatalogOwner,setAdminCatalogOwner]=useState<string|null>(null);
+  const [adminCatalogRetrying,setAdminCatalogRetrying]=useState(false);
   const [adminDataError, setAdminDataError] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [activeDirectSlug,setActiveDirectSlug]=useState("");
@@ -109,6 +112,7 @@ export default function App() {
   const [queueRows,setQueueRows]=useState<QueueRow[]>([]);
   const [isTeacher,setIsTeacher]=useState(false);
   const [userRole, setUserRole] = useState<"admin" | "student">("student");
+  const adminCatalogReady=userRole==="admin"&&!!user?.uid&&adminCatalogOwner===user.uid&&!catalogError;
   const [suspended, setSuspended] = useState(false);
   const [profile, setProfile] = useState<UserProfile>(() => {
     try {
@@ -207,6 +211,8 @@ export default function App() {
       ) {
         setActiveTest(null);
         setEditingTest(null);
+        setAdminCatalogOwner(null);
+        setAdminCatalogRetrying(false);
         setSelectedTestFull(null);
         setGuard(false);
         if (/\/take\//.test(window.location.pathname)) setRoute("practice");
@@ -306,13 +312,15 @@ export default function App() {
       try{localStorage.setItem('ielts:public-catalog:v1',JSON.stringify(catalog.filter(test=>test.status==='published'&&!test.deletedAt)));}catch{}
       setTests(catalog);
       setCatalogError("");
+      setAdminCatalogOwner(userRole==="admin"?uid:null);
+      setAdminCatalogRetrying(false);
       if(userRole==='admin'){
         const missing=catalog.filter(test=>!test.slug&&test.title?.trim());
         try{for(let index=0;index<missing.length;index+=20){if(!current())return;const data=await requestJson<{registered:{id:string;slug:string}[]}>('/api/admin/test-urls/backfill',{items:missing.slice(index,index+20).map(({id,title})=>({id,title}))},()=>auth.currentUser);if(!current())return;const slugs=new Map(data.registered.map(item=>[item.id,item.slug]));setTests(previous=>previous.map(test=>slugs.has(test.id)?{...test,slug:slugs.get(test.id)}:test));}}
         catch(error){if(current())notify('Readable URL registration is paused: '+(error as Error).message);}
       }
     } catch (error) {
-      if(current()){try{const cached=JSON.parse(localStorage.getItem('ielts:public-catalog:v1')||'null');if(Array.isArray(cached))setTests(cached.filter(test=>test.status==='published'&&!test.deletedAt));}catch{}}
+      if(current()){setAdminCatalogOwner(null);setAdminCatalogRetrying(false);try{const cached=JSON.parse(localStorage.getItem('ielts:public-catalog:v1')||'null');if(Array.isArray(cached))setTests(cached.filter(test=>test.status==='published'&&!test.deletedAt));}catch{}}
       if (current())
         setCatalogError(
           error instanceof Error
@@ -357,6 +365,10 @@ export default function App() {
       );
     }
   }, [authReady, user?.uid, userRole, profile.id]);
+  const retryAdminCatalog=()=>{
+    setAdminCatalogRetrying(true);
+    void loadData();
+  };
   useEffect(() => {
     void loadData();
   }, [loadData]);
@@ -853,7 +865,7 @@ export default function App() {
 
   // Prepare locally, then wait for the owner's explicit import selection.
   const handleUploadFiles = async (files: File[],skill?:'reading'|'listening') => {
-    if (!files.length || userRole !== "admin" || preparingImport.current || importing.current) return;
+    if (!files.length || !adminCatalogReady || preparingImport.current || importing.current) return;
     preparingImport.current=true;
     setImportProgress({phase:'unpack',label:'Opening files',percent:0});
     setUploadProgress("Preparing local preview…");setUploadReport(null);
@@ -867,7 +879,7 @@ export default function App() {
   };
   const confirmImport=async (items:ImportCandidate[])=>{
     const plan=importPlanRef.current;
-    if(!plan||userRole!=="admin"||importing.current||!items.length)return;
+    if(!plan||!adminCatalogReady||importing.current||!items.length)return;
     importing.current=true;setQueueRows([]);setImportPlan(null);setUploadProgress("Uploading test media…");
     setImportProgress({phase:'verify',label:'Checking selected media',percent:0});
     let currentStep='Checking selected media';let audioOriginalBytes=0,audioStoredBytes=0;
@@ -1124,7 +1136,7 @@ export default function App() {
 
 
 
-            {["content-admin", "contributions-admin"].includes(route) && userRole === "admin" && <ContentAdminView key={route} contributions={route === "contributions-admin"} onUploadFiles={handleUploadFiles} />}
+            {["content-admin", "contributions-admin"].includes(route) && userRole === "admin" && <AdminCatalogGate ready={adminCatalogReady} error={catalogError} retrying={adminCatalogRetrying} onRetry={retryAdminCatalog}><ContentAdminView key={route} contributions={route === "contributions-admin"} onUploadFiles={handleUploadFiles} /></AdminCatalogGate>}
             {["progress", "vocabulary"].includes(route) && !user && <LoginNotice vi={false} text={false ? "Đăng nhập để lưu từ vựng, điểm và lịch sử làm bài. Mọi đề đều miễn phí, không cần đăng nhập để luyện tập." : "Sign in to save vocabulary, scores and history. All tests are free and open to guests."} />}
 
             {route === 'full-exam'&&<FullExamView canManageTeacherExams={isTeacher||userRole==='admin'} key={profile.id+':'+location} tests={visibleCatalog} profile={profile} location={location} onNavigate={navigate} onNotify={notify} onSaveVocabulary={handleSaveWord} onHistorySaved={()=>setAttempts(readAttempts(localStorage,profile.id))}/>}
@@ -1189,13 +1201,13 @@ export default function App() {
                 onNavigate={navigate}
               />
             )}
-            {route === "admin" && page.section === "website-ui" && userRole === "admin" && <WebsiteUISettings settings={websiteUI} folders={folders} tests={tests} onFolders={saveFolders} onSave={async value=>{const saved=await requestJson("/api/admin/website-ui",value,()=>auth.currentUser);setWebsiteUI(normalizeWebsiteUI(saved));}}/>}
+            {route === "admin" && page.section === "website-ui" && userRole === "admin" && <AdminCatalogGate ready={adminCatalogReady} error={catalogError} retrying={adminCatalogRetrying} onRetry={retryAdminCatalog}><WebsiteUISettings settings={websiteUI} folders={folders} tests={tests} onFolders={saveFolders} onSave={async value=>{const saved=await requestJson("/api/admin/website-ui",value,()=>auth.currentUser);setWebsiteUI(normalizeWebsiteUI(saved));}}/></AdminCatalogGate>}
             {route === "admin" && page.section === "teachers" && userRole === "admin" && <TeacherAccounts/>}
             {route === "admin" && page.section === "search" && userRole === "admin" && (
-              <AdminContentSearchView tests={tests} catalogReady={catalogLoaded} catalogIssue={catalogError||undefined} onNavigate={navigate}/>
+              <AdminCatalogGate ready={adminCatalogReady} error={catalogError} retrying={adminCatalogRetrying} onRetry={retryAdminCatalog}><AdminContentSearchView tests={tests} catalogReady={adminCatalogReady} onNavigate={navigate}/></AdminCatalogGate>
             )}
             {route === "admin" && !["website-ui","teachers","search"].includes(page.section||"") && userRole === "admin" && (
-              <AdminView
+              <AdminCatalogGate ready={page.section==="reports"||page.section==="users"||adminCatalogReady} error={catalogError} retrying={adminCatalogRetrying} onRetry={retryAdminCatalog}><AdminView
                 key={location}
                 section={page.section || "overview"}
                 location={location}
@@ -1260,7 +1272,7 @@ export default function App() {
                 onToggleReportStatus={handleToggleReportStatus}
                 onToggleLearnerStatus={handleToggleLearnerStatus}
                 onNotify={notify}
-              />
+              /></AdminCatalogGate>
             )}
 
             {route === "editor" &&
@@ -1313,7 +1325,7 @@ export default function App() {
         />
       )}
 
-      {importPlan && userRole === "admin" && <ImportPreview key={importPlan.skill||'mixed'} onSwitchSkill={()=>{const previous=importPlanRef.current;if(!previous)return;const next=switchImportSkill(previous);importPlanRef.current=next;uploadSkillRef.current=next.skill||'reading';setImportPlan(next);}} plan={importPlan} folders={folders} tests={tests} onSaveFolders={saveFolders} onCancel={closeImportPreview} onConfirm={items=>void confirmImport(items)} />}
+      {importPlan && adminCatalogReady && <ImportPreview key={importPlan.skill||'mixed'} onSwitchSkill={()=>{const previous=importPlanRef.current;if(!previous)return;const next=switchImportSkill(previous);importPlanRef.current=next;uploadSkillRef.current=next.skill||'reading';setImportPlan(next);}} plan={importPlan} folders={folders} tests={tests} onSaveFolders={saveFolders} onCancel={closeImportPreview} onConfirm={items=>void confirmImport(items)} />}
       {/* Upload Progress Modal */}
       {(uploadProgress || uploadReport) && (
         <dialog
