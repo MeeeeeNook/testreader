@@ -166,3 +166,20 @@
 .student-surface .mock-summary h2{font:700 22px/1.25 var(--sans)!important}
 .student-surface .mock-summary-icon{display:none!important}
 .student-surface .mock-skill-options strong,.student-surface .mock-mode-options strong{font:600 15px/1.25 var(--sans)!important;color:var(--sv-ink)}
+
+/* ---------- Results (opens as a full-screen dialog, outside the page wrapper) ---------- */
+.result-page-dialog{background:#f5f7f6!important;color:#1c2b29!important;font-family:var(--sans)}
+.result-page-dialog :is(h1,h2,h3){font-family:var(--sans)!important;color:#1c2b29!important;letter-spacing:-.015em}
+.result-page-dialog .result-page-card h1{font:700 clamp(22px,5.6vw,30px)/1.25 var(--sans)!important}
+.result-page-dialog .result-page-card{border:1px solid #e1e8e5!important;border-radius:16px!important;background:#fff!important;box-shadow:none!important}
+.result-page-dialog .result-band-orb{border-color:#d3e7df!important}
+.result-page-dialog .result-band-orb strong{font:700 40px/1 var(--sans)!important;color:#1f6b57!important}
+.result-page-dialog .result-status-grid strong{font:700 24px/1.1 var(--sans)!important}
+.result-page-dialog .result-part-scores{border-radius:12px!important;border-color:#e1e8e5!important}
+.result-page-dialog .result-page-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.result-page-dialog .result-page-actions button{width:100%;min-height:50px;justify-content:center}
+.result-page-dialog .studio-primary{background:#1f6b57!important;border-color:#1f6b57!important;color:#fff!important;border-radius:12px!important;font:600 15px/1 var(--sans)!important;box-shadow:none!important}
+.result-page-dialog .studio-secondary{background:#fff!important;border:1.5px solid #e1e8e5!important;color:#1c2b29!important;border-radius:12px!important;font:600 15px/1 var(--sans)!important}
+.result-page-dialog .quiet-button{min-height:44px;border-radius:12px}
+.result-page-dialog .studio-eyebrow{color:#1f6b57!important}
+@media(max-width:420px){.result-page-dialog .result-page-actions{grid-template-columns:1fr}}
