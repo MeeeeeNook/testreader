@@ -10,16 +10,30 @@ const environment=()=>{const {window}=parseHTML('<html><body><div id="app"></div
 const folders:any=[{id:'cam',name:'Cambridge',parentId:null},{id:'cam16',name:'Cam 16',parentId:'cam'},{id:'test1',name:'Test 1',parentId:'cam16'},{id:'forecast',name:'Forecast',parentId:null}];
 const tests:any=['reading','listening'].map(skill=>({id:skill,title:skill+' test',skill,status:'published',source:'Cambridge / Cam 16',folderId:'cam16',folderPath:'Cambridge / Cam 16',passages:skill==='reading'?3:4,questions:40,duration:40,updatedAt:1,sectionSummaries:Array.from({length:skill==='reading'?3:4},(_,index)=>({id:'p'+index,index,title:skill==='reading'?'Named passage '+index:'Part '+(index+1),questions:10,kinds:[index===0?'multiple_choice':'matching_features']}))}));
 const profile:any={id:'guest'};
-test('catalog folders occupy a top row, reveal one level at a time and preserve skill and full-test view',async()=>{
+test('catalog collections keep the same tabs, show every series and the chosen series\' collections, and preserve skill and view',async()=>{
  const window=environment(),root=createRoot(document.getElementById('app')!);let location='';
  function Catalog(){const [path,setPath]=React.useState('/full-tests?skill=listening');location=path;const route=parseRoute(path),props={folders,tests,profile,attempts:[],location:path,onNavigate:setPath};return route.name==='folder'?React.createElement(FolderPage,{...props,id:route.id!}):React.createElement(PracticeCatalog,{...props,full:true});}
- const click=async(selector:string,label:string)=>act(async()=>[...document.querySelectorAll(selector)].find(node=>node.textContent===label)!.dispatchEvent(Object.assign(new window.Event('click',{bubbles:true,cancelable:true}),{button:0})));
- try{await act(async()=>root.render(React.createElement(Catalog)));const names=()=>[...document.querySelectorAll('.catalog-collection-option')].map(node=>node.textContent);
- assert.deepEqual(names(),['Cambridge','Forecast']);assert.equal(document.querySelector('.catalog-filter-panel .folder-tree'),null);assert.equal(document.querySelectorAll('.skill-switch button').length,2);assert.doesNotMatch(document.querySelector('.catalog-folders')!.textContent!,/folders/i);assert.equal(document.querySelector('.catalog-folders svg'),null);
+ const fire=(node:Element)=>act(async()=>node.dispatchEvent(Object.assign(new window.Event('click',{bubbles:true,cancelable:true}),{button:0})));
+ const click=async(selector:string,label:string)=>fire([...document.querySelectorAll(selector)].find(node=>node.textContent===label)!);
+ const url=()=>new URL(location,'https://test.local');
+ const names=()=>[...document.querySelectorAll('.catalog-collection-option')].map(node=>node.textContent);
+ const pressed=()=>[...document.querySelectorAll('.catalog-folder-link[aria-pressed="true"]')].map(node=>node.textContent);
+ const shell=()=>{assert.equal(document.querySelectorAll('.format-tabs a').length,3);assert.equal(document.querySelectorAll('.skill-switch button').length,2);assert.equal(document.querySelector('.catalog-collection-back'),null);assert.equal(document.querySelector('.collection-view-tabs'),null);};
+ try{await act(async()=>root.render(React.createElement(Catalog)));
+ // Forecast has no Listening tests, so it is not offered on the Listening side.
+ assert.deepEqual(names(),['Cambridge']);assert.deepEqual(pressed(),['All']);shell();assert.equal(document.querySelector('.catalog-filter-panel .folder-tree'),null);assert.doesNotMatch(document.querySelector('.catalog-folders')!.textContent!,/folders/i);assert.equal(document.querySelector('.catalog-folders svg'),null);
  assert.ok([...document.querySelector('.practice-page')!.children].indexOf(document.querySelector('.catalog-folders')!)<[...document.querySelector('.practice-page')!.children].indexOf(document.querySelector('.catalog-layout')!));
- await click('.catalog-folder-link','Cambridge');assert.deepEqual(names(),['Cam 16']);assert.equal(new URL(location,'https://test.local').searchParams.get('skill'),'listening');assert.equal(new URL(location,'https://test.local').searchParams.get('view'),'full');
- await click('.catalog-folder-link','Cam 16');assert.deepEqual(names(),['Test 1']);assert.equal(document.querySelectorAll('.practice-card').length,1);
- await click('.catalog-collection-all','All');assert.deepEqual(names(),['Cambridge','Forecast']);assert.match(location,/^\/full-tests\?skill=listening/);
+ await click('.catalog-folder-link','Cambridge');
+ assert.deepEqual(names(),['Cambridge','Cam 16']);assert.deepEqual(pressed(),['Cambridge','All Cambridge']);shell();
+ assert.equal(url().searchParams.get('skill'),'listening');assert.equal(url().searchParams.get('view'),'full');assert.match(document.querySelector('.format-tabs [aria-current="page"]')!.textContent!,/Full tests/);
+ await click('.catalog-folder-link','Cam 16');
+ assert.deepEqual(names(),['Cambridge','Cam 16']);assert.deepEqual(pressed(),['Cambridge','Cam 16']);assert.equal(document.querySelectorAll('.practice-card').length,1);
+ await click('.format-tabs a','Mini tests');
+ assert.equal(url().pathname,'/folders/cam16');assert.equal(url().searchParams.get('view'),'practice');assert.equal(url().searchParams.get('skill'),'listening');assert.equal(document.querySelectorAll('.practice-card').length,4);
+ await fire([...document.querySelectorAll('.skill-switch button')].find(b=>b.textContent?.includes('Reading'))!);
+ assert.equal(url().pathname,'/folders/cam16');assert.equal(url().searchParams.get('skill'),'reading');assert.equal(document.querySelectorAll('.practice-card').length,3);
+ await click('.catalog-collection-all','All Cambridge');assert.equal(url().pathname,'/folders/cam');assert.deepEqual(pressed(),['Cambridge','All Cambridge']);
+ await click('.catalog-collection-all','All');assert.match(location,/^\/practice\?skill=reading/);assert.deepEqual(names(),['Cambridge','Forecast']);
  }finally{await act(async()=>root.unmount());}
 });
 test('Mini Test defaults to Reading, restores passage/type filters and switches to four Listening parts',async()=>{

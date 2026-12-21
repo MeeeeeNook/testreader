@@ -42,7 +42,7 @@ test('Listening document groups questions, answers, explanations, transcripts in
 });
 
 test('signed-in homepage removes guest hero and Listening uses different default artwork',()=>{
- const props:any={tests:[],attempts:[],profile:{id:'learner',name:'Learner',target:7},onNavigate:()=>{},onUpdateProfile:async()=>{}};const signed=renderToStaticMarkup(React.createElement(HomeView,props));assert.doesNotMatch(signed,/mesh-hero|Every test is free/);assert.match(signed,/Choose how to practise/);const guest=renderToStaticMarkup(React.createElement(HomeView,{...props,profile:{...props.profile,id:'guest'}}));assert.match(guest,/mesh-hero/);
+ const props:any={tests:[],attempts:[],profile:{id:'learner',name:'Learner',target:7},onNavigate:()=>{},onUpdateProfile:async()=>{}};const signed=renderToStaticMarkup(React.createElement(HomeView,props));assert.doesNotMatch(signed,/home2-hero|Every test is free/);assert.match(signed,/Start practising/);const guest=renderToStaticMarkup(React.createElement(HomeView,{...props,profile:{...props.profile,id:'guest'}}));assert.match(guest,/home2-hero/);
  assert.notEqual(renderToStaticMarkup(React.createElement(TestCover,{id:'same',title:'Test',skill:'reading'})),renderToStaticMarkup(React.createElement(TestCover,{id:'same',title:'Test',skill:'listening'})));
 });
 

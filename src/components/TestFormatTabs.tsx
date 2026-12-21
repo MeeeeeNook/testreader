@@ -6,13 +6,15 @@ const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.c
 
 // One set of tabs on every test list and builder page, so students always see where they are
 // and can switch between full tests, single passages and building their own test.
-export function TestFormatTabs({active, skill = 'reading', onNavigate}: {active: Format; skill?: string; onNavigate: (path: string) => void}) {
+export function TestFormatTabs({active, skill = 'reading', onNavigate, links}: {active: Format; skill?: string; onNavigate: (path: string) => void; links?: Partial<Record<Format, string>>}) {
   const s = skill === 'listening' ? 'listening' : 'reading';
-  const tabs: [Format, string, string][] = [
+  const base: [Format, string, string][] = [
     ['full', 'Full tests', '/full-tests?skill=' + s],
     ['mini', 'Mini tests', '/practice?skill=' + s],
     ['build', 'Build a test', '/full-exam'],
   ];
+  // Inside a collection the Full / Mini tabs stay in that collection.
+  const tabs = base.map(([id, label, href]): [Format, string, string] => [id, label, links?.[id] || href]);
   return <nav className="format-tabs" aria-label="Test type">{tabs.map(([id, label, href]) => {
     const current = active === id || (id === 'build' && active === 'mock');
     return <a key={id} href={href} aria-current={current ? 'page' : undefined} onClick={e => { if (plainClick(e)) { e.preventDefault(); if (!current) onNavigate(href); } }}>{label}</a>;
