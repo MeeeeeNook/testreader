@@ -2,6 +2,7 @@ import {doc,FieldPath,getDocFromServer,runTransaction,type DocumentReference,typ
 import {auth,db} from '../firebase';
 import {roleForIdentity} from './access';
 import {firestoreAdapter} from './firestoreAdapter';
+import {requestJson} from './apiRequest';
 import {readingPatchHtmlPolicy,type ReadingPatchCheck} from './readingPatchClient';
 import {groupListeningRepairs,planListeningRepairs,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
 type Reader=(ref:DocumentReference)=>Promise<DocumentSnapshot>;
@@ -53,4 +54,14 @@ export async function reviewListeningRepair(batch:ListeningBatch,checkedIds?:str
   }catch(error){result.push({testId,title:testId,editCount:edits.length,ready:false,message:error instanceof Error?error.message:'Not changed.'});}
  }
  owner(uid);return result;
+}
+
+/** Match the existing admin session; the pinned restoration and private key values stay server-only. */
+export async function restoreCam16ListeningControls(baselineUpdatedAt?:number) {
+ const uid=owner();
+ const result=await requestJson<{baselineUpdatedAt:number;prompts?:{number:number;label:string;answer:string}[]}>('/api/admin/listening/cam16-test2-restore',
+  baselineUpdatedAt===undefined?{mode:'check'}:{mode:'apply',baselineUpdatedAt,confirmed:true},()=>auth.currentUser);
+ owner(uid);
+ if(baselineUpdatedAt!==undefined)firestoreAdapter.clearRoleCache();
+ return result;
 }

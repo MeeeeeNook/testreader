@@ -1,4 +1,5 @@
 import {registerTeacherExam} from './teacherExam';
+import {registerCam16ListeningRestore} from './cam16ListeningRestoreRoute';
 import {registerCatalogRoutes} from './catalogRoutes';
 import {registerTestPageRoutes} from './testPages';
 import {registerHistoryRoutes} from './historyRoutes';
@@ -295,6 +296,8 @@ app.post("/api/admin/user-status", async (req, res) => {
     apiError(res, error);
   }
 });
+
+registerCam16ListeningRestore(app,caller,apiError);
 
 // Inventory is owner-only and explicitly requested; no background polling or file downloads.
 app.post("/api/admin/storage-usage", async (req,res)=>{

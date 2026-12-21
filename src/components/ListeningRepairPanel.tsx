@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react';
+import {Cam16ListeningRestore} from './Cam16ListeningRestore';
 import {listeningRepairMax,parseListeningRepair,type ListeningBatch} from '../services/listeningRepair';
 import type {ReadingPatchCheck} from '../services/readingPatchClient';
 
@@ -14,7 +15,8 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
  }
  return <details className="studio-panel">
    <summary>Apply reviewed Listening repairs</summary>
-   <p>Dry run checks this file against the current tests and writes nothing. Only the reviewed answer keys, short wording edits, and exact private transcript moves are supported. Audio, images, and answer controls are not changed here.</p>
+   <p>Dry run checks this file against the current tests and writes nothing. Only the reviewed answer keys, short wording edits, and exact private transcript moves are supported. Audio, images, and answer controls are not changed by JSON reviews.</p>
+   <Cam16ListeningRestore onApplied={onApplied}/>
    <label>Listening review JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={event=>{
     const file=event.currentTarget.files?.[0];event.currentTarget.value='';
     if(pending.current)return;
