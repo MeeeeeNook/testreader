@@ -73,5 +73,13 @@ export const intrinsicListeningLabelPins:Readonly<Record<string,Readonly<Record<
   "test_f370451a-8848-4e5b-b833-88b5f90202d8": [
    "p2"
   ]
+ },
+ "7db362cf5669d545ae721fd35e00b72f633c84160a113f215a91f505cf0a6ec5": {
+  "test_9cc34d03-ccbf-4c30-80ca-b6be3d3e13d1": [
+   "p1"
+  ],
+  "test_a2f1e542-f160-4683-b7d9-1fca66e28d1a": [
+   "p1"
+  ]
  }
 };

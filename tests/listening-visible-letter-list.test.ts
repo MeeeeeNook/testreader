@@ -23,7 +23,11 @@ test('literal lettered paragraphs survive the actual sanitizer, while an HTML li
 
 test('three separately reviewed intrinsic label waves pin 22 distinct tests and 24 unique sections',async()=>{
  const {intrinsicListeningLabelPins}=await import('../src/services/listeningIntrinsicLabelPins');
- const groups=Object.entries(intrinsicListeningLabelPins);
+ const all=Object.entries(intrinsicListeningLabelPins);
+ assert.equal(all.length,4);
+ const groups=all.filter(([,scope])=>Object.keys(scope).length>2);
+ const held=all.find(([,scope])=>Object.keys(scope).length===2);
+ assert.ok(held&&Object.values(held[1]).every(parts=>parts.length===1&&parts[0]==='p1'));
  assert.equal(groups.length,3);
  assert.ok(groups.every(([digest,scope])=>/^[0-9a-f]{64}$/.test(digest)&&Object.keys(scope).length>=7&&Object.keys(scope).length<=8));
  const ids=groups.flatMap(([,scope])=>Object.keys(scope));
