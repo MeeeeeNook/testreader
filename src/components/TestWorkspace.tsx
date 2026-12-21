@@ -355,31 +355,53 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
     });
   };
 
-  // Jump to specific question
+  const [questionJump, setQuestionJump] = useState<{number:number;partIndex:number}|null>(null);
   const handleJump = (qNum: number) => {
-    const partIdx = test.parts.findIndex((p) =>
-      p.questions.some((q) => q.number === qNum),
-    );
-    if (partIdx >= 0 && partIdx !== currentPartIndex) {
-      setCurrentPartIndex(partIdx);
-    }
-
-    setTimeout(() => {
-      const el = Array.from(
-        document.querySelectorAll<HTMLElement>("[data-q-anchor]"),
-      ).find((e) => e.dataset.qAnchor?.split(",").includes(String(qNum)));
-      if (el) {
-        setMobileTab(
-          passageRef.current?.contains(el) ? "passage" : "questions",
-        );
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        el.classList.add("q-focus");
-        setTimeout(() => el.classList.remove("q-focus"), 2500);
-        const input = el.querySelector("input, select") as HTMLElement;
-        if (input) input.focus({ preventScroll: true });
-      }
-    }, 100);
+    const partIndex = test.parts.findIndex((p) => p.questions.some((q) => q.number === qNum));
+    if (partIndex < 0) return;
+    setCurrentPartIndex(partIndex);
+    setQuestionJump({number:qNum,partIndex});
   };
+
+  useEffect(() => {
+    if (!questionJump || questionJump.partIndex !== currentPartIndex) return;
+    let frame: number;
+    let attempts = 0;
+    const focusQuestion = () => {
+      // Imported answers are inserted via portals after the part markup mounts.
+      const findAnchor = (pane: HTMLElement | null) =>
+        Array.from(pane?.querySelectorAll<HTMLElement>("[data-q-anchor]") || [])
+          .find(el => el.dataset.qAnchor?.split(",").includes(String(questionJump.number)));
+      const questionAnchor = findAnchor(questionsRef.current);
+      const passageAnchor = questionAnchor ? undefined : findAnchor(passageRef.current);
+      const anchor = questionAnchor || passageAnchor;
+      if (!anchor && ++attempts < 12) {
+        frame = window.requestAnimationFrame(focusQuestion);
+        return;
+      }
+      const nextTab = passageAnchor ? "passage" : "questions";
+      if (mobileTab !== nextTab) {
+        setMobileTab(nextTab);
+        return;
+      }
+      const destination = anchor || questionsRef.current?.querySelector<HTMLElement>(".pane-label");
+      if (destination) {
+        const controls = Array.from(destination.querySelectorAll<HTMLElement>(
+          'input:not([type="hidden"]), select, button[role="combobox"], button[role="radio"]',
+        )).filter(control => !control.matches(':disabled,[aria-disabled="true"]'));
+        const control = controls.find(item => item.matches(':checked,[aria-checked="true"]')) || controls[0];
+        const focusTarget = control || destination;
+        if (!control) focusTarget.tabIndex = -1;
+        focusTarget.focus({preventScroll:true});
+        destination.scrollIntoView({behavior:"smooth",block:"center"});
+        destination.classList.add("q-focus");
+        window.setTimeout(() => destination.classList.remove("q-focus"),2500);
+      }
+      setQuestionJump(null);
+    };
+    frame = window.requestAnimationFrame(focusQuestion);
+    return () => window.cancelAnimationFrame(frame);
+  }, [questionJump, currentPartIndex, mobileTab]);
 
   // Flag toggle
   const toggleFlag = (qNum: number) => {
@@ -775,7 +797,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
           </div>
         </header>
         <nav className="reader-passage-tabs" aria-label="Test parts">
-          {test.parts.map((item,index)=><button key={item.id} type="button" className={currentPartIndex===index?'active':''} aria-pressed={currentPartIndex===index} title={passageTitle(item.passageHtml,item.title,index)} onClick={()=>setCurrentPartIndex(index)}>{test.skill==='reading'?'Passage':'Part'} {item.position||index+1}</button>)}
+          {test.parts.map((item,index)=><button key={item.id} type="button" className={currentPartIndex===index?'active':''} aria-pressed={currentPartIndex===index} title={test.skill==='listening'?'Part '+(item.position||index+1):passageTitle(item.passageHtml,item.title,index)} onClick={()=>setCurrentPartIndex(index)}>{test.skill==='reading'?'Passage':'Part'} {item.position||index+1}</button>)}
         </nav>
         {initialSolution&&!reviewLoaded&&!solutionError&&<p className="studio-callout" role="status">Loading solution guide…</p>}
         {solutionError&&<div className="studio-callout" role="alert">{solutionError}<button className="quiet-button" onClick={()=>setSolutionRetry(i=>i+1)}>Retry solutions</button></div>}

@@ -63,6 +63,20 @@ function groupedIntegerMatches(value: string, answer: string): boolean {
     && numberSignature(value) === numberSignature(answer);
 }
 
+// An IELTS passage can write a strict thousands separator in an exact
+// age phrase. Commas are internal to the single number; space grouping,
+// signs, decimals and other suffixes are intentionally not generalized.
+const yearsAgo = /^([1-9]\d{3,}|[1-9]\d{0,2}(?:,\d{3})+) years ago$/;
+function groupedYearsAgoMatches(value: string, answer: string, policy?: IntegerWordPolicy): boolean {
+  if (policy?.excluded || policy?.digitsOnly || (policy?.maxWords ?? 2) < 2 || (policy?.minWords ?? 0) > 2) return false;
+  // A general three-word transcription limit still permits the exact stored
+  // digit phrase, while an all-words or shorter words-only instruction does not.
+  if (policy?.wordsOnly && (policy?.maxWords ?? 0) < 3) return false;
+  const entered = yearsAgo.exec(value)?.[1], stored = yearsAgo.exec(answer)?.[1];
+  return !!entered && !!stored && (entered.includes(',') || stored.includes(','))
+    && entered.replace(/,/g, '') === stored.replace(/,/g, '');
+}
+
 const compactUnits = new Set([
   'mm','cm','m','km','m2','m3','km2','cm2','cm3','mg','g','kg','t','ml','l','dl','cl',
   'mph','km/h','m/s','°c','°f','%',
@@ -102,7 +116,7 @@ export function structuredAnswerMatches(value: string, answer: string, clockHint
   if (date !== null) return date === dateSignature(value);
   const quantity = quantitySignature(answer);
   return quantity !== null ? quantity === quantitySignature(value) : groupedIntegerMatches(value, answer) ||
-    (!clockHint&&equivalentIntegerWords(value,answer,integerWords));
+    (!clockHint&&(groupedYearsAgoMatches(value,answer,integerWords)||equivalentIntegerWords(value,answer,integerWords)));
 }
 
 /** Use only unmistakable wording, not generic mentions of a time or duration. */

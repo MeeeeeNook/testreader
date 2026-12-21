@@ -134,3 +134,43 @@ test('Listening preserves preprinted units and word limits while supporting safe
   assert.equal(wrong.result.incorrect, 7);
   assert.equal(markAssessment(assessment, {3:'€1000.50', 4:'1200 kilometres'}).result.incorrect, 2);
 });
+
+test('strict English comma formatting in an exact positive integer years-ago phrase', () => {
+  assert.ok(matches('12345 years ago', '12,345 years ago'));
+  assert.ok(matches('789,012 years ago', '789012 years ago'));
+  assert.ok(matches('9876543 years ago||known alternative', '9,876,543 years ago'));
+  assert.ok(matches('9876543 years ago||known alternative', 'known alternative'));
+  for (const response of ['12 345 years ago', '12,34,5 years ago', '012,345 years ago',
+    '12,346 years ago', '12,345.0 years ago', '+12,345 years ago', '-12,345 years ago',
+    'about 12,345 years ago', '12,345 years', '12,345 months ago', '12,345 years earlier',
+    '12,345 year ago', 'twelve thousand years ago']) {
+    assert.ok(!matches('12345 years ago', response), response);
+  }
+  const key = { answer: '12345 years ago', kind: 'fill_blank' };
+  for (const integerWords of [{maxWords:1}, {minWords:3}, {wordsOnly:true},
+    {wordsOnly:true,maxWords:2}, {digitsOnly:true}, {excluded:true}]) {
+    assert.ok(!answerMatches('12,345 years ago', key, {format:'structured',integerWords}));
+  }
+  assert.ok(matches('12345 years ago', '12345 years ago'));
+  assert.ok(!answerMatches('12,345 years ago', {...key,kind:'multiple_choice_one'}, 'structured'));
+  assert.ok(!matches('12345 years ago', '12,345 years ago', 'clock'));
+});
+
+test('server uses years-ago formatting in Reading and Listening text slots under existing limits', async () => {
+  for (const skill of ['reading', 'listening']) {
+    const testId='synthetic', questionHtml='<p>Questions 1–2</p><p>Write NO MORE THAN THREE WORDS from the passage.</p>'
+      + '<p>The sample episode started <span data-slot="s0"></span>.</p>'
+      + '<p>The next event happened <span data-slot="s1"></span> years ago.</p>';
+    const key={kind:'fill_blank',missing:false};
+    const store={
+      test:async()=>({skill,title:'Synthetic',status:'published'}),
+      sections:async()=>[{id:'p0',questions:[{number:1,...key},{number:2,...key}],questionHtml,
+        slots:{s0:{id:'s0',numbers:[1],type:'text'},s1:{id:'s1',numbers:[2],type:'text'}}}],
+      keys:async()=>({keys:{1:{answer:'12345 years ago',...key},2:{answer:'12345',...key}}})
+    };
+    const assessment=await loadAssessment(store,{testId},false);
+    const score=(responses:Record<number,string>)=>markAssessment(assessment,responses).result;
+    assert.equal(score({1:'12,345 years ago',2:'12,345'}).correct,2);
+    assert.equal(score({1:'12,346 years ago',2:'12,345 years ago'}).incorrect,2);
+  }
+});
