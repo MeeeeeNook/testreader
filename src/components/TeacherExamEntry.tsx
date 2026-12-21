@@ -1,9 +1,10 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {BookOpen, Headphones, Languages, BookA, EyeOff, Maximize, Check, X} from 'lucide-react';
 import {requestJson} from '../services/apiRequest';
 
 interface ExamOptions {dictionary:boolean;translation:boolean;tabs:boolean;fullscreen:boolean}
 interface Assignment {listening:string;reading:string;options:ExamOptions}
-export interface TeacherExamStart extends Assignment {secret:string}
+export interface TeacherExamStart extends Assignment {secret:string;name:string}
 interface EntryProps {exam:string;onStart:(info:TeacherExamStart)=>void}
 interface Participant {name:string;secret:string}
 const keyFor=(exam:string)=>'ielts:teacher-exam:participant:'+exam;
@@ -19,7 +20,7 @@ export function TeacherExamEntry(props:EntryProps) {
 }
 
 function EntryForm({exam,onStart}:EntryProps) {
-  const [assignment,setAssignment]=useState<(Assignment&{title:string})|null>(null);
+  const [assignment,setAssignment]=useState<(Assignment&{title:string;label?:string})|null>(null);
   const [retry,setRetry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [participant,setParticipant]=useState(()=>readParticipant(exam));
   const [skipFullscreen,setSkipFullscreen]=useState(false);
@@ -27,7 +28,7 @@ function EntryForm({exam,onStart}:EntryProps) {
   useEffect(()=>{
     alive.current=true;
     let cancelled=false;
-    void requestJson<Assignment&{title:string}>('/api/teacher-exam/open',{exam},()=>null)
+    void requestJson<Assignment&{title:string;label?:string}>('/api/teacher-exam/open',{exam},()=>null)
       .then(value=>{if(!cancelled)setAssignment(value);})
       .catch(e=>{if(!cancelled)setError(e.message);});
     return ()=>{cancelled=true;alive.current=false;};
@@ -55,21 +56,37 @@ function EntryForm({exam,onStart}:EntryProps) {
       if(!alive.current)return;
       setParticipant(next);
       await requestJson('/api/teacher-exam/join',{exam,...next},()=>null);
-      if(alive.current)onStart({...assignment,secret:next.secret});
+      if(alive.current)onStart({...assignment,secret:next.secret,name:next.name});
     } catch(e) {if(alive.current)setError(e instanceof Error?e.message:'Could not start this test. Please retry.');}
     finally {submitting.current=false;if(alive.current)setBusy(false);}
   }
 
-  return <section className="studio-panel full-exam-entry">
+  const o=assignment?.options;
+  const rules=o?[
+    {on:o.dictionary,icon:<BookA size={18}/>,text:o.dictionary?'Dictionary is on: tap a word to see its meaning.':'Dictionary is off for this test.'},
+    {on:o.translation,icon:<Languages size={18}/>,text:o.translation?'Translation is on.':'Translation is off for this test.'},
+    ...(o.tabs?[{on:false,icon:<EyeOff size={18}/>,text:'Your teacher sees each time you leave this tab. Stay on this page until you submit.'}]:[]),
+    ...(o.fullscreen?[{on:false,icon:<Maximize size={18}/>,text:'The test opens in full screen. Your teacher sees each time you leave it.'}]:[]),
+  ]:[];
+  return <section className="studio-panel full-exam-entry teacher-entry">
+    <span className="portal-eyebrow">{assignment?.label?'Test from your teacher · '+assignment.label:'Test from your teacher'}</span>
     <h1>{assignment?.title||'Assigned full test'}</h1>
     {error&&<p className="studio-callout" role="alert">{error}</p>}
     {!assignment?(error?<button className="studio-secondary" onClick={()=>{setError('');setRetry(n=>n+1);}}>Retry</button>:<p role="status">Opening your test…</p>):<form onSubmit={start}>
-      <p>Listening · 40 minutes &nbsp; / &nbsp; Reading · 60 minutes</p>
-      {participant?<p>Student: <strong>{participant.name}</strong></p>:<label>Your name <input ref={nameField} name="studentName" autoComplete="name" maxLength={100} required pattern=".*\S.*" autoFocus/></label>}
+      <ol className="teacher-entry-steps">
+        <li><Headphones size={20}/><span><strong>1 · Listening</strong><small>4 parts · 40 questions · 40 minutes</small></span></li>
+        <li><BookOpen size={20}/><span><strong>2 · Reading</strong><small>3 passages · 40 questions · 60 minutes</small></span></li>
+      </ol>
+      <ul className="teacher-entry-rules">{rules.map(rule=><li key={rule.text} className={rule.on?'on':''}>{rule.icon}<span>{rule.text}</span></li>)}
+        <li>{<Check size={18}/>}<span>Your answers are saved in this tab. If the page reloads, open the same link and continue.</span></li>
+        <li>{<X size={18}/>}<span>Listening can't be reopened once you move on to Reading.</span></li>
+      </ul>
+      {participant?<p className="teacher-entry-name">Student: <strong>{participant.name}</strong></p>:<label>Your name <input ref={nameField} name="studentName" autoComplete="name" maxLength={100} required pattern=".*\S.*" autoFocus placeholder="Full name, so your teacher knows it's you"/></label>}
       <div className="studio-actions">
         <button type="submit" className="studio-primary" disabled={busy}>{busy?'Preparing…':skipFullscreen?'Continue without full screen':participant?'Continue test':'Start test'}</button>
         {participant&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>{sessionStorage.removeItem(keyFor(exam));setParticipant(null);setError('');setSkipFullscreen(false);}}>Start as a different student</button>}
       </div>
+      <p className="teacher-entry-tip">Use headphones. The audio loads fully before the Listening timer starts.</p>
     </form>}
   </section>;
 }

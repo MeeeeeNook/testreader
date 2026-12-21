@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
 import {test} from 'node:test';
 import express from 'express';
-import {registerTeacherExam} from '../server/teacherExam';
+import {registerTeacherExam,questionStats} from '../server/teacherExam';
 import {AssessmentError} from '../server/assessment';
 import {markFullExam} from '../server/fullExam';
 
@@ -67,7 +67,9 @@ test('teacher assignment supports a guest sitting, isolates the dashboard, and p
   assert.equal((await call('create',{...config,reading:'listening'},'teacher')).status,400);
   const created=await call('create',config,'teacher');assert.equal(created.status,200);
   const exam=created.body.id,secret=randomUUID(),attempt={exam,secret};
-  assert.equal((await call('list',{},'teacher')).body.exams[0].id,exam);
+  assert.equal((await call('create',{...config,label:'x'.repeat(81)},'teacher')).status,400);
+  const listed=(await call('list',{},'teacher')).body.exams;
+  assert.deepEqual([listed[0].id,listed[0].students,listed[0].submitted,'label' in listed[0]],[exam,0,0,false]);
   assert.deepEqual((await call('list',{},'owner')).body.exams,[]);
   assert.equal((await call('dashboard',{exam},'owner')).status,403);
   assert.equal((await call('dashboard',{exam})).status,401);
@@ -101,6 +103,16 @@ test('teacher assignment supports a guest sitting, isolates the dashboard, and p
   assert.deepEqual(retry.body,committed.body);assert.equal(grades,gradingCalls);
   await call('progress',{...progress,sequence:9});
   const after=(await dashboard()).attempts[0];assert.equal(after.stage,'results');
+  const counted=(await call('list',{},'teacher')).body.exams.find((e:any)=>e.id===exam);
+  assert.deepEqual([counted.students,counted.submitted],[1,1]);
+  assert.equal((await call('questions',{exam},'owner')).status,403);
+  const stats=(await call('questions',{exam},'teacher')).body;
+  assert.equal(stats.submitted,1);
+  assert.deepEqual(stats.listening.find((q:any)=>q.number===2),{number:2,answer:'key',correct:0,incorrect:1,blank:0});
+  db.rows.set('tests/reading',{title:'reading',skill:'reading',status:'published',questions:40,passages:3});
+  const named=(await call('create',{...config,label:'  Class 10A '},'teacher')).body.id;
+  assert.equal((await call('open',{exam:named})).body.label,'Class 10A');
+  assert.equal((await call('dashboard',{exam:named},'teacher')).body.label,'Class 10A');
   assert.deepEqual(after.scores.reading,{correct:committed.body.reading.result.correct,band:committed.body.reading.band});
   assert.equal(after.digest,undefined);
   assert.deepEqual(after.durations,submit.durations);
@@ -116,4 +128,11 @@ test('teacher assignment supports a guest sitting, isolates the dashboard, and p
   const legacy=await call('review',review,'teacher');
   assert.equal(legacy.body.durations,null);
   assert.deepEqual(legacy.body.listening,detail.body.listening);
+});
+
+test('question results count right, wrong and blank answers and name a repeated wrong answer',()=>{
+  const sheet=(r:string)=>[{number:1,answer:'lake',response:r,status:r==='lake'?'correct':r?'incorrect':'blank'}];
+  assert.deepEqual(questionStats([sheet('lake'),sheet('River'),sheet('river '),sheet(''),sheet('sea')]),[
+    {number:1,answer:'lake',correct:1,incorrect:3,blank:1,commonWrong:'river',commonWrongCount:2}]);
+  assert.deepEqual(questionStats([sheet('sea')])[0].commonWrong,undefined);
 });

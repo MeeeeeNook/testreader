@@ -31,6 +31,8 @@ function readProgress(key: string): Progress | undefined {
 export function useTeacherExamProgress(session: Session | null, stage: Skill | 'results' | null) {
   const current = useRef<Reporter | null>(null);
   const [warning,setWarning] = useState('');
+  // True while progress can't reach the teacher; answers stay safe in this tab either way.
+  const [offline,setOffline] = useState(false);
   const dismissWarning = useCallback(()=>setWarning(''),[]);
   const exam = session?.exam, secret = session?.secret;
   const trackTabs = session?.options.tabs, trackFullscreen = session?.options.fullscreen;
@@ -61,7 +63,8 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
       }).then(response => {
         if (!response.ok) throw Error('Could not sync test progress.');
         acknowledged = Math.max(acknowledged, sequence);
-      }).finally(() => pending.delete(sequence));
+        setOffline(false);
+      }, error => {setOffline(true); throw error;}).finally(() => pending.delete(sequence));
       pending.set(sequence, request);
       return request;
     };
@@ -133,5 +136,5 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
 
   const onAnswered = useCallback((count: number) => current.current?.onAnswered(count), []);
   const flush = useCallback(() => current.current?.flush() ?? Promise.resolve(), []);
-  return {onAnswered, flush, warning, dismissWarning};
+  return {onAnswered, flush, warning, dismissWarning, offline};
 }

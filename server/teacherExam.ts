@@ -14,6 +14,30 @@ function attemptId(secret:unknown) {
   if(typeof secret!=='string'||!/^[-a-f0-9]{36}$/.test(secret)) throw invalid('Invalid attempt.');
   return createHash('sha256').update(secret).digest('hex');
 }
+async function countOf(query:any):Promise<number> {
+  if(typeof query.count==='function')return (await query.count().get()).data().count;
+  return (await query.get()).docs.length;
+}
+type Row={number:number;response?:string;answer?:string;status:string};
+/** Per question: how many got it right, wrong or left it blank, and the wrong answer given most often. */
+export function questionStats(sheets:Row[][]) {
+  const byNumber=new Map<number,{number:number;answer:string;correct:number;incorrect:number;blank:number;wrong:Map<string,number>}>();
+  for(const rows of sheets)for(const row of rows){
+    const item=byNumber.get(row.number)||{number:row.number,answer:row.answer||'',correct:0,incorrect:0,blank:0,wrong:new Map()};
+    if(row.status==='correct')item.correct++;
+    else if(row.status==='blank')item.blank++;
+    else if(row.status==='incorrect'){
+      item.incorrect++;
+      const key=(row.response||'').trim().toLowerCase();
+      if(key)item.wrong.set(key,(item.wrong.get(key)||0)+1);
+    }
+    byNumber.set(row.number,item);
+  }
+  return [...byNumber.values()].sort((a,b)=>a.number-b.number).map(({wrong,...item})=>{
+    const [common,times]=[...wrong.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]||[];
+    return {...item,...(common&&times>1?{commonWrong:common,commonWrongCount:times}:{})};
+  });
+}
 export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:any) {
   const route=(action:string,run:(req:any)=>Promise<any>)=>app.post('/api/teacher-exam/'+action,async(req,res)=>{
     try {res.set('Cache-Control','no-store').json(await run(req));} catch(e){apiError(res,e);}
@@ -37,6 +61,8 @@ export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:
   route('create',async req=>{
     const {db,identity}=await teacher(req);
     const {listening,reading,options}=req.body;
+    const label=req.body.label===undefined?'':req.body.label;
+    if(typeof label!=='string'||label.trim().length>80)throw invalid('Use up to 80 characters for the class name.');
     const tests=await db.getAll(db.doc('tests/'+id(listening)),db.doc('tests/'+id(reading)));
     if(!tests.every((t:any,i:number)=>t.exists&&isFullExamTest(t.data(),i===0?'listening':'reading')))throw invalid('Choose two complete published tests.');
     const settings=Object.fromEntries(['dictionary','translation','tabs','fullscreen'].map(k=>{
@@ -44,19 +70,26 @@ export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:
       return [k,options[k]];
     }));
     const ref=db.collection('teacherExams').doc(randomUUID());
-    await ref.create({owner:identity.uid,listening,reading,options:settings,title:tests.map((t:any)=>t.data().title).join(' + '),createdAt:Date.now()});
+    await ref.create({owner:identity.uid,listening,reading,options:settings,title:tests.map((t:any)=>t.data().title).join(' + '),...(label.trim()?{label:label.trim()}:{}),createdAt:Date.now()});
     return {id:ref.id};
   });
   route('list',async req=>{
     const {db,identity}=await teacher(req);
     const snap=await db.collection('teacherExams').where('owner','==',identity.uid).get();
-    return {exams:snap.docs.map((d:any)=>({id:d.id,title:d.data().title,createdAt:d.data().createdAt})).sort((a:any,b:any)=>b.createdAt-a.createdAt)};
+    // Count queries cost one read per 1,000 attempts, so the list stays cheap for large classes.
+    const exams=await Promise.all(snap.docs.map(async(d:any)=>{
+      const attempts=db.collection('teacherExams').doc(d.id).collection('attempts');
+      const [students,submitted]=await Promise.all([countOf(attempts),countOf(attempts.where('stage','==','results'))]);
+      const {title,label,createdAt}=d.data();
+      return {id:d.id,title,...(label?{label}:{}),createdAt,students,submitted};
+    }));
+    return {exams:exams.sort((a:any,b:any)=>b.createdAt-a.createdAt)};
   });
   route('dashboard',async req=>{
     const {db,identity}=await teacher(req),{ref,data}=await assignment(db,req.body.exam);
     if(data.owner!==identity.uid)throw new AssessmentError(403,'This dashboard belongs to another teacher.');
     const snap=await ref.collection('attempts').get();
-    return {options:data.options,attempts:snap.docs.map((doc:any)=>{
+    return {title:data.title,...(data.label?{label:data.label}:{}),createdAt:data.createdAt,options:data.options,attempts:snap.docs.map((doc:any)=>{
       const {name,stage,answered,tabs,fullscreen,updatedAt,scores,durations}=doc.data();
       return {id:doc.id,name,stage,answered,tabs,fullscreen,updatedAt,scores,durations};
     }).sort((a:any,b:any)=>a.name.localeCompare(b.name))};
@@ -74,9 +107,19 @@ export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:
       reading:result.reading.result.rows,
     };
   });
+  route('questions',async req=>{
+    const {db,identity}=await teacher(req),{ref,data}=await assignment(db,req.body.exam);
+    if(data.owner!==identity.uid)throw new AssessmentError(403,'This dashboard belongs to another teacher.');
+    const snap=await ref.collection('attempts').where('stage','==','results').get();
+    const results=await Promise.all(snap.docs.map(async(doc:any)=>{
+      const attempt=ref.collection('attempts').doc(doc.id);
+      return readReceipt(db,attempt,doc.data().chunks);
+    }));
+    return {submitted:results.length,...Object.fromEntries((['listening','reading'] as const).map(skill=>[skill,questionStats(results.map(r=>r[skill].result.rows))]))};
+  });
   route('open',async req=>{
     const {data}=await assignment(backend().db,req.body.exam);
-    return {title:data.title,listening:data.listening,reading:data.reading,options:data.options};
+    return {title:data.title,...(data.label?{label:data.label}:{}),listening:data.listening,reading:data.reading,options:data.options};
   });
   route('join',async req=>{
     const {db}=backend(),{ref}=await assignment(db,req.body.exam);
