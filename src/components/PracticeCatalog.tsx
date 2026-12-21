@@ -30,7 +30,7 @@ export function PracticeCatalog({tests,profile,attempts,full=false,category='',f
  // Switching skill keeps the student in the deepest collection that has that skill.
  const skillLink=(value:'reading'|'listening')=>{const home=[...trail].reverse().find(f=>folderSkills(f.id,folders,tests).includes(value));return collectionLink(home?.id,{asSkill:value});};
  const rowsRef=useRef<HTMLElement>(null);
- useEffect(()=>{rowsRef.current?.querySelectorAll<HTMLElement>('.catalog-folder-grid').forEach(row=>{const chip=row.querySelector<HTMLElement>('[aria-pressed="true"]');if(chip&&typeof chip.offsetLeft==='number'&&chip.offsetLeft+chip.offsetWidth>row.clientWidth)row.scrollLeft=chip.offsetLeft-12;});},[folder?.id,skill]);
+ useEffect(()=>{rowsRef.current?.querySelectorAll<HTMLElement>('.catalog-folder-grid').forEach(row=>{const chip=row.querySelector<HTMLElement>('[aria-pressed="true"]');if(!chip||typeof chip.offsetLeft!=='number')return;const left=chip.offsetLeft,right=left+chip.offsetWidth;if(left<row.scrollLeft||right>row.scrollLeft+row.clientWidth)row.scrollLeft=Math.max(0,left-12);});},[folder?.id,skill]);
  const path=folder?folderLink(folder.id):full?`/full-tests${category?'/'+category:''}`:'/practice';
  const update=(values:Record<string,string>)=>{const next=new URLSearchParams(params);Object.entries(values).forEach(([k,v])=>v?next.set(k,v):next.delete(k));if(!('page' in values))next.delete('page');onNavigate(path+(next.size?'?'+next:''));};
  const [repairs,setRepairs]=useState<Record<string,Partial<TestMeta>>>({});
