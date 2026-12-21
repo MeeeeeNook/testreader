@@ -13,9 +13,9 @@ export function SkydiveListeningQa({onApplied}:{onApplied?:()=>Promise<void>}){
  }
  const ready=rows.filter(r=>r.ready).length;
  return <details className="studio-panel">
-  <summary>Apply fixed Skydive Listening QA corrections</summary>
-  <p>Choose the exact reviewed local JSON. It stays in this browser; only verified field changes are saved to the database after you approve them.</p>
-  <label className="studio-field">Approved Skydive Listening JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{
+  <summary>Apply fixed Listening QA corrections</summary>
+  <p>Choose an approved Skydive or matching-label local JSON. It stays in this browser; only verified field changes are saved to the database after you approve them.</p>
+  <label className="studio-field">Approved local Listening JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{
    const current=e.currentTarget.files?.[0];e.currentTarget.value='';
    if(active.current)return;
    setFile(undefined);setRows([]);setChecked(false);setApplied(false);
@@ -25,7 +25,7 @@ export function SkydiveListeningQa({onApplied}:{onApplied?:()=>Promise<void>}){
     setFile({raw,packet:await loadSkydivePacket(raw)});
    });
   }}/></label>
-  {error&&<p role="alert">{error}</p>}{busy&&<p role="status">Checking exact Skydive Listening QA fields…</p>}
+  {error&&<p role="alert">{error}</p>}{busy&&<p role="status">Checking exact Listening QA fields…</p>}
   {file&&<>
    <details><summary>Review exact affected tests and changes</summary><ul>{file.packet.tests.map(t=><li key={t.testId}>
     <code>{t.testId}</code><ul>{t.parts.flatMap(p=>p.changes.map(message=><li key={p.sectionId+message}>{p.sectionId}: {message}</li>))}</ul>

@@ -11,6 +11,12 @@ const targetParts:Record<string,string[]>={
  'test_b7ae58d7-ada1-4b56-8f23-849f7daa60d6':['p1'],
  'test_f467feb5-c251-407d-95c6-e38171ea1f50':['p1'],
 };
+const matchingLabelDigest='c8efca518d457c16f15186e8154da6c1fabe5c3f65231752e972897fa31d13f3';
+const matchingTargets:Record<string,string[]>={
+ 'test_19a66003-8dc1-4a87-9845-323ea1204fba':['p1','p2'],
+ 'test_3bc1bdab-dbfc-45cb-b3ca-643340174ba6':['p1','p2'],
+ 'test_e2651590-2eaa-4367-b6c6-479763ccd225':['p3'],
+};
 type PartSpec={
  sectionId:string; htmlSha:string; slotsSha:string; questionsSha:string; audio:string; keysSha:string;
  changes:string[]; questionHtml?:string; slotOptions?:Record<string,{label:string;value:string}[]>;
@@ -18,13 +24,18 @@ type PartSpec={
 };
 export type SkydiveTestSpec={testId:string;revision:number;parts:PartSpec[]};
 export async function loadSkydivePacket(raw:string){
- if(new TextEncoder().encode(raw).length>skydivePacketLimit||await sha(raw)!==digest)
-  throw Error('Choose the exact approved local Skydive Listening JSON. No packet data was sent.');
+ if(new TextEncoder().encode(raw).length>skydivePacketLimit)
+  throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
+ const hash=await sha(raw),matching=hash===matchingLabelDigest;
+ if(hash!==digest&&!matching)
+  throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
+ const targets=matching?matchingTargets:targetParts;
  const packet=JSON.parse(raw) as {version:string;tests:SkydiveTestSpec[]};
- if(packet.version!=='skydive-listening-qa-v1'||packet.tests.length!==Object.keys(targetParts).length||
+ if(packet.version!==(matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
    new Set(packet.tests.map(t=>t.testId)).size!==packet.tests.length||packet.tests.some(t=>
-    !Object.hasOwn(targetParts,t.testId)||JSON.stringify(t.parts.map(p=>p.sectionId))!==JSON.stringify(targetParts[t.testId])||
-    !Number.isSafeInteger(t.revision)||t.revision<=0))throw Error('Approved Skydive targets do not match.');
+    !Object.hasOwn(targets,t.testId)||JSON.stringify(t.parts.map(p=>p.sectionId))!==JSON.stringify(targets[t.testId])||
+    !Number.isSafeInteger(t.revision)||t.revision<=0||
+    (matching&&t.parts.some(p=>typeof p.questionHtml!=='string'||p.transcript||p.keyEdit||p.slotOptions))))throw Error('Approved Listening targets do not match.');
  return packet;
 }
 function canonical(value:unknown):string{
