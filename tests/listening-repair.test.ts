@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {draftQuestionWordingHtml,draftTranscriptAppendHtml,parseListeningRepair,planListeningRepairs,type ListeningEdit} from '../src/services/listeningRepair';
+import {listeningOptionSnapshot,draftQuestionWordingHtml,draftTranscriptAppendHtml,parseListeningRepair,planListeningRepairs,type ListeningEdit} from '../src/services/listeningRepair';
 
 const base={testId:'test-fixture',sectionId:'p0',baselineUpdatedAt:100,evidence:'Fixture evidence'};
 const meta={id:base.testId,skill:'listening',updatedAt:100};
@@ -69,4 +69,26 @@ test('wording draft changes exactly one text occurrence and never attributes, en
  for(const html of ['<p title="speling">Text</p>','<p>speling speling</p>','<p>misspeling</p>','<p>&speling;</p>','<!-- speling --><p>Text</p>'])
   assert.throws(()=>draftQuestionWordingHtml(html,'speling','spelling'),/occur once/);
  assert.throws(()=>draftQuestionWordingHtml(before,'speling','<b>spelling</b>'),/plain-text/);
+});
+
+test('one option label changes without reordering or touching keys, and races refuse',()=>{
+ const id='sample',sid='p3',choices=[{value:'A',label:'Old label'},{value:'B',label:'Good label'}];
+ const meta={id,skill:'listening',status:'published',updatedAt:7,sectionSummaries:[{id:sid}]};
+ const part={id:sid,testId:id,questions:[{number:32,kind:'multiple_choice_one'}],slots:{s1:{id:'s1',type:'radio',numbers:[32],options:choices}}};
+ const keys={keys:{'32':{answer:'B'}}};
+ const edit:ListeningEdit={testId:id,sectionId:sid,questionNumber:32,baselineUpdatedAt:7,field:'optionLabel',before:'Old label',after:'New label',evidence:'Independent fixture comparison.',option:{slotId:'s1',key:'B',snapshot:listeningOptionSnapshot(choices)}};
+ const parse=(edits:ListeningEdit[])=>parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits}));
+ const plan=(edits=[edit],p=part,k=keys,m=meta)=>planListeningRepairs(edits,m,new Map([[sid,p]]),k,()=>false);
+ assert.equal(parse([edit]).edits.length,1);
+ assert.deepEqual(plan(),{privateEdits:[],publicEdits:[],optionWrite:{sectionId:sid,slotId:'s1',options:[{value:'A',label:'New label'},choices[1]]}});
+ assert.equal(choices[0].label,'Old label');
+ assert.throws(()=>plan([{...edit,before:'Good label'}]),/did not match/);
+ assert.throws(()=>plan([edit],{...part,slots:{...part.slots,s2:{...part.slots.s1,id:'s2'}}} as typeof part),/did not match/);
+ assert.throws(()=>parse([edit,edit]),/own file/);
+ assert.throws(()=>parse([{...edit,option:{...edit.option!,slotId:'s1.options'}}]),/option-label/);
+ assert.throws(()=>plan([edit,edit]),/did not match/);
+ assert.throws(()=>plan([edit],part,{keys:{'32':{answer:'A'}}}),/did not match/);
+ assert.throws(()=>plan([edit],{...part,slots:{s1:{...part.slots.s1,options:[]}}}),/did not match/);
+ assert.throws(()=>plan([edit],{...part,slots:{s1:{...part.slots.s1,options:[...choices].reverse()}}}),/did not match/);
+ assert.throws(()=>plan([edit],part,keys,{...meta,updatedAt:8}),/revision/);
 });

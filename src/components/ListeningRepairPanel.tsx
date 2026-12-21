@@ -74,6 +74,32 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
      </fieldset>
     </form>
    </details>
+   <details>
+    <summary>Draft one answer-option label correction</summary>
+    <p>Correct one existing option label. Its value, order and stored correct choice stay unchanged. Nothing saves until Apply.</p>
+    <form onSubmit={event=>{
+     event.preventDefault();
+     if(pending.current)return;
+     const f=new FormData(event.currentTarget),value=(name:string)=>String(f.get(name)??'').trim();
+     setBatch(null);setChecked([]);setApplied(null);setConfirmed(false);
+     void execute(async()=>{
+      const {draftListeningOptionLabel,reviewListeningRepair}=await import('../services/listeningRepairClient');
+      const draft=await draftListeningOptionLabel({testId:value('test'),sectionId:value('part'),
+       questionNumber:Number(value('question')),before:value('before'),after:value('after'),evidence:value('evidence')});
+      setBatch(draft);setChecked(await reviewListeningRepair(draft));
+     });
+    }}>
+     <fieldset disabled={busy}>
+      <label>Exact test ID <input name="test" required maxLength={128}/></label>
+      <label>Section <select name="part"><option value="p0">Part 1 (p0)</option><option value="p1">Part 2 (p1)</option><option value="p2">Part 3 (p2)</option><option value="p3">Part 4 (p3)</option></select></label>
+      <label>Question number <input name="question" type="number" min="1" max="100" required/></label>
+      <label>Exact existing option label <input name="before" required maxLength={500}/></label>
+      <label>Corrected option label <input name="after" required maxLength={500}/></label>
+      <label>What was checked <textarea name="evidence" required maxLength={3000}/></label>
+      <button type="submit" className="studio-secondary">Stage option label draft and dry run</button>
+     </fieldset>
+    </form>
+   </details>
    <label>Listening review JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={event=>{
     const file=event.currentTarget.files?.[0];event.currentTarget.value='';
     if(pending.current)return;
@@ -88,7 +114,7 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
       <p>{e.evidence}</p>{e.recording&&<p>Recording: {e.recording.startSeconds}–{e.recording.endSeconds} s · SHA-256 <code>{e.recording.sha256}</code></p>}
       {e.field==='answer'?<p><code>{e.before||'(empty)'}</code> → <code>{e.after}</code></p>:<details><summary>Show exact before and after</summary><pre style={{whiteSpace:'pre-wrap'}}>{e.before||'(empty)'}</pre><pre style={{whiteSpace:'pre-wrap'}}>{e.after||'(empty)'}</pre></details>}
      </li>)}</ol></details>
-     {['transcriptAppend','questionHtml'].includes(batch.edits[0]?.field)&&!applied&&<p role="status">Draft only. Nothing has been saved.</p>}
+     {['transcriptAppend','questionHtml','optionLabel'].includes(batch.edits[0]?.field)&&!applied&&<p role="status">Draft only. Nothing has been saved.</p>}
      {!applied&&<button className="studio-secondary" type="button" disabled={busy} onClick={()=>void execute(async()=>{
       setChecked([]);setConfirmed(false);
       const {reviewListeningRepair}=await import('../services/listeningRepairClient');setChecked(await reviewListeningRepair(batch));

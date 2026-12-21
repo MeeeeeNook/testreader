@@ -4,7 +4,7 @@ import {roleForIdentity} from './access';
 import {firestoreAdapter} from './firestoreAdapter';
 import {requestJson} from './apiRequest';
 import {readingPatchHtmlPolicy,type ReadingPatchCheck} from './readingPatchClient';
-import {draftQuestionWordingHtml,draftTranscriptAppendHtml,groupListeningRepairs,parseListeningRepair,planListeningRepairs,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
+import {draftQuestionWordingHtml,draftTranscriptAppendHtml,groupListeningRepairs,listeningOptionSnapshot,parseListeningRepair,planListeningRepairs,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
 type Reader=(ref:DocumentReference)=>Promise<DocumentSnapshot>;
 function owner(uid?:string) {
  const user=auth.currentUser;
@@ -40,6 +40,10 @@ export async function reviewListeningRepair(batch:ListeningBatch,checkedIds?:str
      const {meta,metaRef,keyRef,refs,plan}=await readPlan(testId,edits,ref=>tx.get(ref));
      const updatedAt=Math.max(Date.now(),meta.updatedAt+1);
      owner(uid);
+     if('optionWrite' in plan&&plan.optionWrite){
+      const {sectionId,slotId,options}=plan.optionWrite;
+      tx.update(refs.get(sectionId)!,new FieldPath('slots',slotId,'options'),options);
+     }
      for(const e of plan.publicEdits)tx.update(refs.get(e.sectionId)!,{questionHtml:e.after});
      for(const e of plan.privateEdits){
       const path=e.field==='answer'?new FieldPath('keys',String(e.questionNumber),'answer'):new FieldPath('transcripts',e.sectionId);
@@ -97,4 +101,30 @@ export async function draftListeningQuestionWording(input:{testId:string;section
  return parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits:[{
   testId,sectionId,baselineUpdatedAt:m.updatedAt,field:'questionHtml',before,after,evidence:input.evidence,
  }]}));
+}
+
+export async function draftListeningOptionLabel(input:{testId:string;sectionId:string;questionNumber:number;before:string;after:string;evidence:string}){
+ const uid=owner(),{testId,sectionId,questionNumber,before,after,evidence}=input;
+ if(!/^[\w-]{1,128}$/.test(testId)||!/^p[0-3]$/.test(sectionId)||!Number.isSafeInteger(questionNumber)||questionNumber<1||questionNumber>100)
+  throw Error('Enter the exact test, part and question number.');
+ const root=doc(db,'tests',testId);
+ const [m,p,k]=await Promise.all([getDocFromServer(root),getDocFromServer(doc(root,'sections',sectionId)),getDocFromServer(doc(db,'test_keys',testId))]);
+ owner(uid);
+ const meta=m.data(),part=p.data(),keys=k.data();
+ if(meta?.status!=='published'||meta.skill!=='listening'||meta.id!==testId||part?.id!==sectionId||part.testId!==testId||keys?.testId!==testId)
+  throw Error('Exact published Listening test or section not found.');
+ const candidates=Object.entries(part.slots??{}).filter(([,s])=> {
+  const slot=s as {numbers?:number[]};return slot.numbers?.includes(questionNumber);
+ });
+ if(candidates.length!==1)throw Error('Expected exactly one answer control for this question.');
+ const [slotId,control]=candidates[0];
+ const options=(control as {options?:{value:string;label:string}[]}).options;
+ const key=keys.keys?.[questionNumber]?.answer;
+ if(!Array.isArray(options)||typeof key!=='string')throw Error('Missing exact options or stored choice.');
+ const batch=parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits:[{
+  testId,sectionId,questionNumber,baselineUpdatedAt:meta.updatedAt,field:'optionLabel',before,after,evidence,
+  option:{slotId,key,snapshot:listeningOptionSnapshot(options)},
+ }]}));
+ planListeningRepairs(batch.edits,meta as ListeningMeta,new Map([[sectionId,part as Parameters<typeof planListeningRepairs>[2] extends Map<string,infer T>?T:never]]),keys,readingPatchHtmlPolicy.isTextOnly);
+ return batch;
 }
