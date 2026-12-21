@@ -1,6 +1,6 @@
 import {KnownListeningFallback} from './KnownListeningFallback';
 import {knownListeningNotice,playableKnownListeningParts} from '../services/knownListeningAudio';
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Play,Pause,RotateCcw,ChevronLeft,ChevronRight} from 'lucide-react';
 import type {EditablePart} from '../types';
 import {listeningTracks} from '../services/listening';
@@ -8,7 +8,38 @@ import {listeningClipEnd,listeningPartJumps,listeningSeekTime,locateListeningPos
 export const playbackSpeeds=[.8,.85,.9,.95,1,1.05,1.1,1.15,1.2,1.25];
 export const audioTime=(s:number)=>Math.floor(Math.max(0,s)/60)+':'+String(Math.floor(Math.max(0,s)%60)).padStart(2,'0');
 const emptySources:Record<string,string>={};
-export function ListeningAudio({parts,src,exam,stopSignal=0,disabled=false,sources=emptySources,volume=.8,speedIndex,onSpeedChange,bufferedOnly=false}:{parts?:EditablePart[];src?:string;exam:boolean;stopSignal?:number;disabled?:boolean;sources?:Record<string,string>;volume?:number;speedIndex?:number;onSpeedChange?:(index:number)=>void;bufferedOnly?:boolean}){
+type ListeningAudioProps={parts?:EditablePart[];src?:string;exam:boolean;stopSignal?:number;disabled?:boolean;sources?:Record<string,string>;volume?:number;speedIndex?:number;onSpeedChange?:(index:number)=>void;bufferedOnly?:boolean};
+export function ListeningAudio(props:ListeningAudioProps){
+ const playback=useMemo(()=>playableKnownListeningParts(props.parts),[props.parts]);
+ if(!props.exam&&playback.warning.length)return <AffectedListeningAudio {...props} playback={playback}/>;
+ return <ListeningAudioPlayer {...props}/>;
+}
+function AffectedListeningAudio({playback,...props}:ListeningAudioProps&{playback:ReturnType<typeof playableKnownListeningParts>}){
+ const anchor=useRef<HTMLSpanElement>(null);
+ const [selected,setSelected]=useState(0);
+ // Practice workspace owns question navigation; observe only its existing
+ // accessibility state and only when this exact test has known bad audio.
+ useLayoutEffect(()=>{
+  const tabs=anchor.current?.closest('.app.listening-workspace')?.querySelector('nav.reader-passage-tabs[aria-label="Test parts"]');
+  if(!tabs)return;
+  const sync=()=>{
+   const index=Array.from(tabs.querySelectorAll(':scope > button[aria-pressed]')).findIndex(button=>button.getAttribute('aria-pressed')==='true');
+   if(index>=0)setSelected(index);
+  };
+  sync();
+  const observer=new MutationObserver(sync);
+  observer.observe(tabs,{attributes:true,subtree:true,attributeFilter:['aria-pressed']});
+  return()=>observer.disconnect();
+ },[]);
+ const selectedPart=props.parts?.[selected];
+ const missing=selectedPart&&!selectedPart.audio&&
+  playback.warning.find(issue=>issue.position===(selectedPart.position||selected+1));
+ return <><span ref={anchor} hidden/>{missing?<div className="studio-callout">
+  <p role="status">{knownListeningNotice([missing])} You can still review the questions.{playback.parts?.some(part=>Boolean(part.audio))?' Choose a different question tab to access its recording.':''}</p>
+  <KnownListeningFallback blocked={[missing]}/>
+ </div>:<ListeningAudioPlayer {...props}/>}</>;
+}
+function ListeningAudioPlayer({parts,src,exam,stopSignal=0,disabled=false,sources=emptySources,volume=.8,speedIndex,onSpeedChange,bufferedOnly=false}:ListeningAudioProps){
  const playback=useMemo(()=>playableKnownListeningParts(parts),[parts]);
  const tracks=useMemo(()=>listeningTracks(playback.parts||[{id:'audio',title:'Recording',audio:src,passageHtml:'',questionHtml:'',slots:{},questions:[]}]),[playback.parts,src]);
  const audio=useRef<HTMLAudioElement>(null),resume=useRef(false),pendingSeek=useRef<number|null>(null),advancing=useRef(false),generation=useRef(0);
