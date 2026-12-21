@@ -118,12 +118,14 @@ export async function draftListeningOptionLabel(input:{testId:string;sectionId:s
  });
  if(candidates.length!==1)throw Error('Expected exactly one answer control for this question.');
  const [slotId,control]=candidates[0];
- const options=(control as {options?:{value:string;label:string}[]}).options;
+ const slot=control as {type?:string;numbers:number[];options?:{value:string;label:string}[]};
+ const options=slot.options;
+ const group=slot.type==='multi'?slot.numbers.map(n=>[n,keys.keys?.[n]?.answer]):undefined;
  const key=keys.keys?.[questionNumber]?.answer;
  if(!Array.isArray(options)||typeof key!=='string')throw Error('Missing exact options or stored choice.');
  const batch=parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits:[{
   testId,sectionId,questionNumber,baselineUpdatedAt:meta.updatedAt,field:'optionLabel',before,after,evidence,
-  option:{slotId,key,snapshot:listeningOptionSnapshot(options)},
+  option:{slotId,key,snapshot:listeningOptionSnapshot(options),...(group?{group}:{})},
  }]}));
  planListeningRepairs(batch.edits,meta as ListeningMeta,new Map([[sectionId,part as Parameters<typeof planListeningRepairs>[2] extends Map<string,infer T>?T:never]]),keys,readingPatchHtmlPolicy.isTextOnly);
  return batch;

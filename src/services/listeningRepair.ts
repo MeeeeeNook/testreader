@@ -1,4 +1,4 @@
-export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml'|'transcriptAppend'|'optionLabel';option?:{slotId:string;key:string;snapshot:string};recording?:{sha256:string;startSeconds:number;endSeconds:number};questionNumber?:number;before:string;after:string;evidence:string};
+export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml'|'transcriptAppend'|'optionLabel';option?:{slotId:string;key:string;snapshot:string;group?:[number,string][]};recording?:{sha256:string;startSeconds:number;endSeconds:number};questionNumber?:number;before:string;after:string;evidence:string};
 export type ListeningBatch={edits:ListeningEdit[]};
 export const listeningRepairMax=512_000;
 const chars=(v:unknown,n:number):v is string=>typeof v==='string'&&v.length<=n;
@@ -57,7 +57,8 @@ function shortTextEdit(before:string,after:string) {
 }
 function validOptionEdit(e:ListeningEdit) {
  const a=e.option;
- return !!a&&Object.keys(a).sort().join(',')==='key,slotId,snapshot'&&/^s[0-9]+$/.test(a.slotId)
+ return !!a&&Object.keys(a).sort().join(',')===(a.group===undefined?'key,slotId,snapshot':'group,key,slotId,snapshot')
+  &&(a.group===undefined||(Array.isArray(a.group)&&a.group.length===2&&a.group.every(row=>Array.isArray(row)&&row.length===2&&Number.isSafeInteger(row[0])&&row[0]>0&&row[0]<=100&&chars(row[1],50)&&!!row[1])&&a.group[1][0]===a.group[0][0]+1))&&/^s[0-9]+$/.test(a.slotId)
   &&Number.isSafeInteger(e.questionNumber)&&e.questionNumber!>0&&e.questionNumber!<=100
   &&chars(a.key,50)&&!!a.key&&chars(a.snapshot,20000)
   &&[e.before,e.after].every(x=>chars(x,500)&&x.trim()===x&&!!x&&!/[<>&\x00-\x1f]/.test(x))&&e.before!==e.after;
@@ -73,13 +74,24 @@ export function planListeningRepairs(edits:ListeningEdit[],meta:ListeningMeta,se
   const e=optionEdit,p=sections.get(e.sectionId),a=e.option,n=e.questionNumber!;
   const slot=a&&p?.slots?.[a.slotId],q=p?.questions?.find(x=>x.number===n),key=keys.keys?.[n];
   const options=slot?.options;
+  const group=a?.group;
+  const validGrouping=group===undefined
+   ? q?.kind==='multiple_choice_one'&&slot?.type==='radio'&&slot.numbers.length===1&&slot.numbers[0]===n
+   : slot?.type==='multi'&&slot.numbers.length===2&&group.some(([num])=>num===n)
+    &&new Set(group.map(([,answer])=>answer)).size===2
+    &&group.every(([num,answer],i)=>slot.numbers[i]===num
+     &&p?.questions?.filter(x=>x.number===num).length===1
+     &&p.questions.some(x=>x.number===num&&!x.missing&&x.kind==='multiple_choice_many')
+     &&Object.values(p.slots??{}).filter(x=>x.numbers.includes(num)).length===1
+     &&keys.keys?.[num]?.answer===answer&&!keys.keys[num].missing);
+  const correct=group?.map(([,answer])=>answer)??[key?.answer];
   if(edits.length!==1||meta.status!=='published'||meta.sectionSummaries?.filter(s=>s.id===e.sectionId).length!==1
    ||!validOptionEdit(e)||p?.id!==e.sectionId||p.testId!==meta.id||slot?.id!==a!.slotId
-   ||!q||q.missing||p.questions?.filter(item=>item.number===n).length!==1||Object.values(p.slots??{}).filter(x=>x.numbers.includes(n)).length!==1||q.kind!=='multiple_choice_one'||slot?.type!=='radio'||slot.numbers.length!==1||slot.numbers[0]!==n
+   ||!q||q.missing||p.questions?.filter(item=>item.number===n).length!==1||Object.values(p.slots??{}).filter(x=>x.numbers.includes(n)).length!==1||!validGrouping
    ||!key||key.missing||key.answer!==a!.key||!Array.isArray(options)||options.length<2||options.length>20
    ||options.some(o=>typeof o.value!=='string'||typeof o.label!=='string'||!o.value)
-   ||new Set(options.map(o=>o.value)).size!==options.length||!options.some(o=>o.value===key.answer)
-   ||options.some(o=>o.label===e.before&&o.value===key.answer)||listeningOptionSnapshot(options)!==a!.snapshot||options.filter(o=>o.label===e.before).length!==1||options.some(o=>o.label===e.after))
+   ||new Set(options.map(o=>o.value)).size!==options.length||!correct.every(answer=>options.some(o=>o.value===answer))
+   ||options.some(o=>o.label===e.before&&correct.includes(o.value))||listeningOptionSnapshot(options)!==a!.snapshot||options.filter(o=>o.label===e.before).length!==1||options.some(o=>o.label===e.after))
    throw Error('Exact question, option layout or stored correct choice did not match.');
   return {privateEdits,publicEdits,optionWrite:{sectionId:e.sectionId,slotId:a!.slotId,options:options.map(o=>o.label===e.before?{...o,label:e.after}:o)}};
  }

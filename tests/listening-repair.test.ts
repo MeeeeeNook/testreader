@@ -92,3 +92,21 @@ test('one option label changes without reordering or touching keys, and races re
  assert.throws(()=>plan([edit],{...part,slots:{s1:{...part.slots.s1,options:[...choices].reverse()}}}),/did not match/);
  assert.throws(()=>plan([edit],part,keys,{...meta,updatedAt:8}),/revision/);
 });
+
+test('shared checkboxes preserve both keys and exact ordered group membership',()=>{
+ const id='sample',sid='p2',numbers=[21,22];
+ const opts=[{value:'A',label:'First'},{value:'B',label:'Second'},{value:'C',label:'Third'},{value:'D',label:'Fourth'}];
+ const meta={id,skill:'listening',status:'published',updatedAt:7,sectionSummaries:[{id:sid}]};
+ const p={id:sid,testId:id,questions:numbers.map(number=>({number,kind:'multiple_choice_many'})),slots:{s0:{id:'s0',type:'multi',numbers,options:opts}}};
+ const keys={keys:{21:{answer:'B'},22:{answer:'D'}}};
+ const edit:ListeningEdit={testId:id,sectionId:sid,questionNumber:21,baselineUpdatedAt:7,field:'optionLabel',before:'Third',after:'Revised third',evidence:'Synthetic.',option:{slotId:'s0',key:'B',snapshot:listeningOptionSnapshot(opts),group:[[21,'B'],[22,'D']]}};
+ const check=(e=edit,part=p,k=keys)=>planListeningRepairs([e],meta,new Map([[sid,part]]),k,()=>false);
+ assert.equal(parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits:[edit]})).edits.length,1);
+ const result=check();
+ assert.deepEqual(result.privateEdits,[]);
+ assert.deepEqual(result.optionWrite?.options,opts.map(o=>o.value==='C'?{...o,label:'Revised third'}:o));
+ assert.throws(()=>check({...edit,before:'Second'}),/did not match/);
+ assert.throws(()=>check({...edit,before:'Fourth'}),/did not match/);
+ assert.throws(()=>check(edit,p,{keys:{21:{answer:'B'},22:{answer:'A'}}}),/did not match/);
+ assert.throws(()=>check(edit,{...p,slots:{s0:{...p.slots.s0,numbers:[22,21]}}}),/did not match/);
+});
