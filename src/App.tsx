@@ -1250,6 +1250,7 @@ export default function App() {
                 onExportTest={handleExportTest}
                 onArchiveToggle={handleArchiveToggle}
                 onExportBank={handleExportBank}
+                onReadingRepairsApplied={loadData}
                 onOpenUpload={(skill?:'reading'|'listening') => {uploadSkillRef.current=skill||'reading';fileInputRef.current?.click();}}
                 onUploadFiles={handleUploadFiles}
                 onToggleReportStatus={handleToggleReportStatus}

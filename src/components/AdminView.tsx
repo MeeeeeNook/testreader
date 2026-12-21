@@ -1,3 +1,4 @@
+import {ReadingRepairPanel} from "./ReadingRepairPanel";
 import {AdminDashboard} from './AdminDashboard';
 import {downloadCsv} from '../services/adminTools';
 import {startLibraryDrag} from '../services/libraryDrag';
@@ -43,6 +44,7 @@ interface AdminViewProps {
   onExportTest: (testId: string) => void;
   onArchiveToggle: (testId: string) => void;
   onExportBank: () => void;
+  onReadingRepairsApplied?: () => Promise<void>;
   onOpenUpload: (skill?:'reading'|'listening') => void;
   onToggleReportStatus: (report: ContentReport) => Promise<void>;
   onToggleLearnerStatus: (
@@ -70,7 +72,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onEditTest,
   onExportTest,
   onArchiveToggle,
-  onExportBank,
+  onExportBank, onReadingRepairsApplied,
   onOpenUpload,
   onToggleReportStatus,
   onToggleLearnerStatus,
@@ -457,6 +459,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           {section === "folders" && <FolderManager tests={tests} folders={folders} value={collectionFilter} skill={skillFilter==='listening'?'listening':'reading'} onSkillChange={skill=>{setSkillFilter(skill);setCollectionFilter('');setSelected([]);}} onOpen={id=>{setCollectionFilter(id);setSelected([]);}} onChange={onFolderChange} onMoveTests={onSetCollection} onCopyTests={onCopyTests} selectedTests={selected} onClearTests={()=>setSelected([])} onDelete={onDeleteFolders|| (async()=>{throw new Error("Folder saving unavailable.");})}>{renderTestList()}</FolderManager>}
           {section!=="folders"&&renderTestList()}
+          {section==="tests"&&<ReadingRepairPanel onApplied={onReadingRepairsApplied}/>}
         </div>
       )}
 
