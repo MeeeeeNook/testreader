@@ -1,3 +1,4 @@
+import {structuralMapHash} from './listeningStructuralMaps';
 import {questionFamily} from './portal';
 import type {SourceMeta,SourcePart} from './readingPatch';
 
@@ -48,6 +49,25 @@ export function parseReadingStructure(input:string):ReadingStructureCase[]{
  }
  return d.cases as ReadingStructureCase[];
 }
+// Approved local packet only. No exam text, choices or answers are shipped here.
+const inlineFormat='ielts-reading-inline-owner-v1';
+const inlineDigest='325d68837bf25092d1dbf43b04797a8e052f1bbf578632dc023f297267a96e73';
+const approvedInline=new WeakSet<ReadingStructureCase>();
+function freezePacket(value:unknown){
+ if(value&&typeof value==='object'){
+  for(const child of Object.values(value))freezePacket(child);
+  Object.freeze(value);
+ }
+}
+export async function loadReadingStructure(input:string):Promise<ReadingStructureCase[]>{
+ assertOk(new TextEncoder().encode(input).length<=STRUCTURE_MAX_BYTES,'Reading review packet exceeds the size limit.');
+ const packet=JSON.parse(input.replace(/^\uFEFF/,''));
+ if(packet?.format!==inlineFormat)return parseReadingStructure(input);
+ assertOk(await structuralMapHash(input)===inlineDigest,'Use the exact approved local inline Reading repair packet.');
+ const cases=parseReadingStructure(JSON.stringify({...packet,format:'ielts-reading-structural-staging'}));
+ for(const c of cases){freezePacket(c);approvedInline.add(c);}
+ return cases;
+}
 function validateMarkup(before:string,after:string,numbers:number[],htmlField:'passageHtml'|'questionHtml'){
  for(const n of numbers){
   const span=SLOT_HTML(n),notice='<p>'+n+'. Question text is missing from the saved file.</p>';
@@ -95,7 +115,8 @@ export function planReadingStructure(c:ReadingStructureCase,meta:SourceMeta,sect
   const d=p[field];
   if(d)assertOk(same(current[field],d.before),'Live section no longer matches reviewed '+field+'.');
  }
- validateMarkup(p.questionHtml.before,p.questionHtml.after,ns,'questionHtml');
+ if(approvedInline.has(c))assertOk((meta as SourceMeta&{status?:string}).status==='published','The approved Reading target must still be published.');
+ else validateMarkup(p.questionHtml.before,p.questionHtml.after,ns,'questionHtml');
  if(p.passageHtml)validateMarkup(p.passageHtml.before,p.passageHtml.after,ns,'passageHtml');
  const html=(p.passageHtml?.after??current.passageHtml)+p.questionHtml.after;
  const originalHtml=current.passageHtml+current.questionHtml;

@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {parseReadingStructure,STRUCTURE_MAX_BYTES,type ReadingStructureCase} from '../services/readingStructure';
+import {loadReadingStructure,STRUCTURE_MAX_BYTES,type ReadingStructureCase} from '../services/readingStructure';
 import type {ReadingPatchCheck} from '../services/readingPatchClient';
 
 export function ReadingStructureRepairPanel({onApplied}:{onApplied?:()=>Promise<void>}){
@@ -19,7 +19,7 @@ export function ReadingStructureRepairPanel({onApplied}:{onApplied?:()=>Promise<
     setCases([]);setChecked([]);setResult([]);setConfirmed(false);setError('');
     if(file)void run(async()=>{
       if(file.size>STRUCTURE_MAX_BYTES)throw Error('Split the structural review into smaller files.');
-      setCases(parseReadingStructure(await file.text()));
+      setCases(await loadReadingStructure(await file.text()));
     });
   }}/></label>
   {error&&<p role="alert">{error}</p>}
