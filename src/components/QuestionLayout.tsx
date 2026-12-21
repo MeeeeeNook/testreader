@@ -2,7 +2,13 @@ import {Select} from "./Select";
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cleanLayout } from '../services/importer';
+import { collapseBlankParagraphs } from '../services/blankParagraphs';
 import { EditablePart, TestSlot } from '../types';
+
+// True/False/Not Given and Yes/No/Not Given style lists are easier to tap as chips than to open as a dropdown.
+export function isShortChoice(options: { value: string; label: string }[]) {
+  return options.length > 1 && options.length <= 4 && options.every(o => o.label.length <= 12);
+}
 
 export function AnswerControl({ slot, part, responses, showAnswers, disabled, onChange, onMultiChange }: {
   slot: TestSlot; part: EditablePart; responses: Record<string, string>; showAnswers: boolean; disabled: boolean;
@@ -19,6 +25,10 @@ export function AnswerControl({ slot, part, responses, showAnswers, disabled, on
       {slot.type === 'text' ? <input id={id} className="fill-input" type="text" autoComplete="off" spellCheck={false}
         aria-label={`Answer for question ${n}`} placeholder="Your answer" disabled={disabled}
         value={responses[n] || ''} onChange={e => onChange(n, e.target.value)} /> :
+        isShortChoice(slot.options) ? <span className="choice-chips" role="radiogroup" id={id} aria-label={`Answer for question ${n}`} aria-disabled={disabled || undefined}>
+          {slot.options.map(o => <button type="button" key={o.value} role="radio" aria-checked={responses[n] === o.value} disabled={disabled}
+            className={responses[n] === o.value ? 'is-chosen' : ''} onClick={() => onChange(n, responses[n] === o.value ? '' : o.value)}>{o.label}</button>)}
+        </span> :
         <Select searchable={false} id={id} className="question-select" aria-label={`Answer for question ${n}`} disabled={disabled}
           value={responses[n] || ''} onChange={e => onChange(n, e.target.value)}>
           <option value="">Choose…</option>{slot.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -40,7 +50,7 @@ export function AnswerControl({ slot, part, responses, showAnswers, disabled, on
 // React owns the controls; source HTML supplies only sanitized layout placeholders.
 export function QuestionLayout({ html, renderSlot }: { html: string; renderSlot: (id: string) => React.ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  const safeHtml = useMemo(() => cleanLayout(html), [html]);
+  const safeHtml = useMemo(() => collapseBlankParagraphs(cleanLayout(html)), [html]);
   const [targets, setTargets] = useState<{ id: string; element: HTMLElement }[]>([]);
   useLayoutEffect(() => {
     const placeholders = root.current?.querySelectorAll<HTMLElement>('[data-slot]');

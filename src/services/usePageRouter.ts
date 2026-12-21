@@ -2,6 +2,7 @@ import {canonicalSiteLocation} from './siteOrigins';
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createBrowserHistory,
+  needsFullLoad,
   parseRoute,
   routePath,
 } from "./browserHistory.js";
@@ -37,6 +38,8 @@ export function usePageRouter() {
     const destination=canonicalSiteLocation(window.location.hostname,target.pathname,target.search);
     if(destination){window.location.assign(destination);return true;}
     if (path === window.location.pathname + window.location.search) return true;
+    const here=window.location.pathname + window.location.search;
+    if (needsFullLoad(here, target.pathname + target.search)) {replace?window.location.replace(target.href):window.location.assign(target.href);return true;}
     return controller.current?.navigate(path, replace) ?? false;
   }, []);
   const setGuard = useCallback((active: boolean) => {

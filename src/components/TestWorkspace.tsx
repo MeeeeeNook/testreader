@@ -18,7 +18,7 @@ import {lookupVocabulary} from "../services/dictionary";
 import {DictionaryPanel} from "./DictionaryPanel";
 import {ExportDialog} from "./ExportDialog";
 import {testLink} from "../services/testLinks";
-import {BookOpen,Printer,NotebookPen,Flag,Settings2,ArrowLeft,RotateCcw,AlarmClock,Pause,Play,Bug,Infinity as InfinityIcon} from "lucide-react";
+import {BookOpen,Printer,NotebookPen,Flag,Settings2,ArrowLeft,RotateCcw,AlarmClock,Pause,Play,Bug,MoreHorizontal,Infinity as InfinityIcon} from "lucide-react";
 import { loginWithGoogle } from "../services/auth";
 import { passageTitle } from "../services/passageTitle";
 import { ConfirmActionDialog } from "./ConfirmActionDialog";
@@ -169,6 +169,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
   const [reportCategory, setReportCategory] = useState("typo");
   const [reportMessage, setReportMessage] = useState("");
   const [showDisplayModal, setShowDisplayModal] = useState(false);
+  const [moreTools, setMoreTools] = useState(false);
   const [mobileTab, setMobileTab] = useState<"passage" | "questions">(
     "passage",
   );
@@ -763,12 +764,12 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
           <div className="reader-test-heading"><small>{test.skill.toUpperCase()} · {initialAttempt?'ATTEMPT REVIEW':initialSolution?'SOLUTION':scored?'REVIEW':mode==='exam'?'EXAM MODE':'PRACTICE MODE'}</small><strong title={test.title}>{test.title}</strong></div>
           <div className="reader-actions" role="toolbar" aria-label="Test tools">
             <div className={`reader-clock ${hasCountdown&&timerRemaining<300?'low':''}`} aria-label={initialAttempt?'Saved attempt duration: '+formatDuration(initialAttempt.elapsedSeconds):hasCountdown?`Time remaining ${timeFormatted}`:'Unlimited practice'}><AlarmClock size={23}/>{initialAttempt?<span>{formatDuration(initialAttempt.elapsedSeconds)}</span>:hasCountdown?<span>{timeFormatted}</span>:<InfinityIcon size={24}/>}<span className="sr-only">{initialAttempt?'recorded time':hasCountdown?'remaining':'Unlimited time'}</span>{mode==='practice'&&hasCountdown&&!scored&&!initialSolution&&<button aria-label={timerRunning?'Pause timer':'Resume timer'} title={timerRunning?'Pause timer':'Resume timer'} onClick={()=>setTimerRunning(!timerRunning)}>{timerRunning?<Pause size={15}/>:<Play size={15}/>}</button>}</div>
-            <ShareButton compact path={introductionLink(test)} title={test.title}/>
-            <button className="reader-icon" title="Print or download" aria-label="Print or download" disabled={mode==='exam'&&!scored&&!initialSolution} onClick={()=>setShowExport(true)}><Printer size={22}/></button>
-            <button className="reader-icon" title="Report an issue" aria-label="Report an issue" onClick={()=>{setReportQuestion(currentPartNumbers[0]||1);setShowReportModal(true);}}><Bug size={22}/></button>
-            <button className="reader-icon" title="Dictionary" aria-label="Dictionary" disabled={!dictionaryEnabled} onClick={()=>{setDictionaryContext('');setDictionarySaveIntent(false);setDictionaryWord('');}}><BookOpen size={22}/></button>
-            <button className="reader-icon" title="Display settings" aria-label="Display settings" onClick={()=>setShowDisplayModal(true)}><Settings2 size={22}/></button>
-            <button className="reader-icon" title="Notes and highlights" aria-label="Notes and highlights" aria-pressed={activeDrawer==='notes'} onClick={()=>setActiveDrawer(activeDrawer==='notes'?null:'notes')}><NotebookPen size={22}/></button>
+            <button type="button" className="reader-icon reader-more" aria-label="More tools" aria-expanded={moreTools} onClick={()=>setMoreTools(v=>!v)}><MoreHorizontal size={22}/><span className="tool-label">More</span></button><div className={`reader-secondary-tools ${moreTools?'is-open':''}`}><ShareButton compact path={introductionLink(test)} title={test.title}/>
+            <button className="reader-icon" title="Print or download" aria-label="Print or download" disabled={mode==='exam'&&!scored&&!initialSolution} onClick={()=>{setMoreTools(false);setShowExport(true);}}><Printer size={22}/><span className="tool-label">Print</span></button>
+            <button className="reader-icon" title="Report an issue" aria-label="Report an issue" onClick={()=>{setReportQuestion(currentPartNumbers[0]||1);setMoreTools(false);setShowReportModal(true);}}><Bug size={22}/><span className="tool-label">Report</span></button>
+            
+            <button className="reader-icon" title="Display settings" aria-label="Display settings" onClick={()=>{setMoreTools(false);setShowDisplayModal(true);}}><Settings2 size={22}/><span className="tool-label">Display</span></button></div><button className="reader-icon" title="Dictionary" aria-label="Dictionary" disabled={!dictionaryEnabled} onClick={()=>{setDictionaryContext('');setDictionarySaveIntent(false);setDictionaryWord('');}}><BookOpen size={22}/><span className="tool-label">Dictionary</span></button>
+            <button className="reader-icon" title="Notes and highlights" aria-label="Notes and highlights" aria-pressed={activeDrawer==='notes'} onClick={()=>setActiveDrawer(activeDrawer==='notes'?null:'notes')}><NotebookPen size={22}/><span className="tool-label">Notes</span></button>
           </div>
         </header>
         <nav className="reader-passage-tabs" aria-label="Test parts">
