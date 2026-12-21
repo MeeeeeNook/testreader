@@ -42,7 +42,7 @@ interface AdminViewProps {
   onViewStudents: () => void;
   onEditTest: (testId: string) => void;
   onExportTest: (testId: string) => void;
-  onArchiveToggle: (testId: string) => void;
+  onArchiveToggle: (testId: string) => Promise<void> | void;
   onExportBank: () => void;
   onReadingRepairsApplied?: () => Promise<void>;
   onOpenUpload: (skill?:'reading'|'listening') => void;
@@ -297,9 +297,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             className="studio-quiet"
                             disabled={Boolean(t.deletedAt) || busy}
                             hidden={tab === "trash"}
-                            onClick={() => onArchiveToggle(t.id)}
+                            onClick={() => void run(async () => { await onArchiveToggle(t.id); })}
                           >
-                            {t.status === "archived" ? "Restore" : "Archive"}
+                            {t.status === "archived" ? "Restore as draft" : "Archive"}
                           </button>
                         </div></details>}
                       </td>
@@ -336,7 +336,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         <div>
           <h1 className="studio-heading">{{overview:"Overview",tests:"Test library",folders:"Folders",upload:"Upload & Import",reports:"Content reports",users:"Students",archive:"Archive",trash:"Trash"}[section]||"Admin Studio"}</h1>
           <p className="studio-lead">
-            {{overview:"Your library, content and learner progress in one place.",tests:"",folders:"Choose a source or book on the left. Rename or move any folder using its row actions. Reading and Listening live together.",upload:"Choose files or drag them here to preview. Nothing is imported until you confirm.",reports:"Review and resolve content issues reported by learners.",users:"Manage learner accounts and review their attempts.",archive:"Tests set aside for now. Restore them whenever you need.",trash:"Restore tests or permanently delete them to free storage."}[section]}
+            {{overview:"Your library, content and learner progress in one place.",tests:"",folders:"Choose a source or book on the left. Rename or move any folder using its row actions. Reading and Listening live together.",upload:"Choose files or drag them here to preview. Nothing is imported until you confirm.",reports:"Review and resolve content issues reported by learners.",users:"Manage learner accounts and review their attempts.",archive:"Archived tests are hidden from learners. Restore as a draft to review before publishing again.",trash:"Restore tests or permanently delete them to free storage."}[section]}
           </p>
         </div>
 
@@ -384,7 +384,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         />
       </section></>}
       {section === "overview" && <><AdminDashboard tests={tests} learners={learners} reports={reports} onNavigate={go} onReview={()=>go('/admin/tests?quality=review')}/><details className="admin-storage-details"><summary>Storage & usage</summary><StorageOverview tests={tests}/></details></>}
-      {section === "upload" && <section className="studio-panel"><h2>Before you import</h2><ol><li>Choose ZIP, HTML, JSON files or a folder.</li><li>Review tests, passages, questions and warnings.</li><li>Select tests, adjust names, destination and status.</li><li>Confirm to upload images and save tests.</li></ol><p>Tests are published by default. Choose Draft in the preview if you want to review them privately.</p></section>}
+      {section === "upload" && <section className="studio-panel"><h2>Before you import</h2><ol><li>Choose ZIP, HTML, JSON files or a folder.</li><li>Review tests, passages, questions and warnings.</li><li>Select tests, adjust names, destination and status.</li><li>Confirm to upload images and save tests.</li></ol><p>Tests import as drafts by default. Select Published in the preview only when they are ready for learners.</p></section>}
       {/* Test Bank & Archive Tab */}
       {(tab === "tests" || tab === "archive" || tab === "trash") && (
         <div className={"studio-panel "+(section!=='folders'?'admin-index-panel':'')}>

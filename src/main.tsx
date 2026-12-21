@@ -29,3 +29,5 @@ import './admin-workspace.css';
 
 import './student-experience.css';
 import './touch-refresh.css';
+
+import './admin-typography.css';

@@ -104,3 +104,16 @@ test('library bulk selection replaces filters and operates only on the filtered 
   assert.ok(document.querySelector('[aria-label="Search tests"]'));
  }finally{await act(async()=>root.unmount())}
 });
+
+test('Archive states that restore creates a draft and reports failure through the existing runner',async()=>{
+ const {window}=parseHTML('<html><body><div id="app"></div></body></html>');
+ Object.assign(globalThis,{window,document:window.document,Node:window.Node,IS_REACT_ACT_ENVIRONMENT:true});
+ const root=createRoot(document.getElementById('app')!), notices:string[]=[], attempts:string[]=[];
+ try{
+   await act(async()=>root.render(React.createElement(AdminView,{...props,section:'archive',tests:[{...meta,status:'archived'}],onArchiveToggle:async id=>{attempts.push(id);throw new Error('Archive changed; reload and try again.')},onNotify:msg=>notices.push(msg)})));
+   const restore=[...document.querySelectorAll('button')].find(b=>b.textContent==='Restore as draft')!;
+   assert.ok(restore);await act(async()=>restore.dispatchEvent(new window.Event('click',{bubbles:true})));
+   assert.deepEqual(attempts,['one']);assert.deepEqual(notices,['Archive changed; reload and try again.']);
+   assert.equal(restore.disabled,false);
+ }finally{await act(async()=>root.unmount())}
+});

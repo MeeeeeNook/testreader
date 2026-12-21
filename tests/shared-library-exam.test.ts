@@ -61,15 +61,18 @@ test('full test links contain only choices and drafts are isolated by account',(
 });
 import {VocabularyView} from '../src/components/VocabularyView';
 
-test('batch folder picker assigns all selected tests in one action and leaves unselected tests untouched',async()=>{
+test('batch folder picker applies the staged folder only to selected tests and leaves unselected tests untouched',async()=>{
  const window=dom();(window.HTMLElement.prototype as any).getBoundingClientRect=()=>({left:0,right:300,top:10,bottom:40,width:300,height:30});const root=createRoot(document.getElementById('app')!);const confirmed:any[]=[];
- const plan:any={skill:'reading',candidates:[candidate('One'),candidate('Two'),candidate('Three')],images:[],errors:[]};const folders:any=[{id:'cam',name:'Cambridge',parentId:null,createdAt:1,updatedAt:1}];
+ const candidates=['One','Two','Three'].map(name=>{const item=candidate(name);item.test.parts[0].title=name+' reading passage';item.test.parts[0].questionHtml='<p>Question <span data-slot="q1"></span></p>';item.test.parts[0].slots={q1:{type:'text',numbers:[1]}};return item;});
+ const plan:any={skill:'reading',candidates,images:[],errors:[]};const folders:any=[{id:'cam',name:'Cambridge',parentId:null,createdAt:1,updatedAt:1}];
  try{await act(async()=>root.render(React.createElement(ImportPreview,{plan,folders,onCancel:()=>{},onConfirm:items=>confirmed.push(items)})));
  const input=document.querySelector<HTMLInputElement>('[aria-label="Import Three"]')!;await act(async()=>{input.checked=false;input.dispatchEvent(new window.Event('click',{bubbles:true}))});
- await act(async()=>document.querySelector('[aria-label="Folder for 2 selected tests"]')!.dispatchEvent(new window.Event('click',{bubbles:true})));
+ await act(async()=>document.querySelector('summary[aria-label="Batch destination"]')!.dispatchEvent(new window.Event('click',{bubbles:true})));
  await act(async()=>[...document.querySelectorAll('.folder-destination .folder-tree-name')].find(b=>b.textContent==='Cambridge')!.dispatchEvent(new window.Event('click',{bubbles:true})));
- await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Confirm import 2 tests')!.dispatchEvent(new window.Event('click',{bubbles:true})));
- assert.deepEqual(confirmed[0].map((c:any)=>[c.test.title,c.test.folderId,c.test.folderPath]),[['One','cam','Cambridge'],['Two','cam','Cambridge']]);assert.equal(plan.candidates[2].test.folderId,undefined);
+ assert.equal(confirmed.length,0);
+ await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Apply to 2 selected')!.dispatchEvent(new window.Event('click',{bubbles:true})));
+ await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Confirm import 2 tests as draft')!.dispatchEvent(new window.Event('click',{bubbles:true})));
+ assert.deepEqual(confirmed[0].map((c:any)=>[c.test.title,c.test.folderId,c.test.folderPath,c.test.status]),[['One','cam','Cambridge','draft'],['Two','cam','Cambridge','draft']]);assert.equal(plan.candidates[2].test.folderId,undefined);
  }finally{await act(async()=>root.unmount())}
 });
 

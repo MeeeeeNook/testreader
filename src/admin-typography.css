@@ -1,0 +1,108 @@
+/* Admin application chrome only. Do not alter the content set in the editor or rendered in a test. */
+:is(#studioHub .admin-shell, #studioHub .admin-portal-header, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop) {
+  --admin-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --admin-title: 28px;
+  --admin-section: 20px;
+  --admin-subhead: 16px;
+  --admin-body: 14px;
+  --admin-label: 12px;
+  font-family: var(--admin-font);
+  font-size: var(--admin-body);
+}
+
+/* Consolidate inherited sizing from the older shared stylesheets. The excluded islands are
+   deliberately outside the scale: authored text, source previews, and full-test review. */
+:is(#studioHub .admin-shell, #studioHub .admin-portal-header, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop)
+  :not(:where(.document-editor-content, .document-editor-content *, .ProseMirror, .ProseMirror *,
+    .preview-reading-layout article > div, .preview-reading-layout article > div *,
+    .preview-answer-table td:last-child > *, .preview-answer-table td:last-child > * *,
+    .app, .app *, .passage-content, .passage-content *, .questions-content, .questions-content *)) {
+  font-family: var(--admin-font);
+  font-size: var(--admin-body);
+}
+
+:is(#studioHub .admin-shell, #studioHub .admin-portal-header, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop)
+  :is(h1, .studio-heading, .admin-metrics strong, .admin-stat-grid strong):not(:where(.document-editor-content *, .ProseMirror *, .preview-reading-layout article > div *, .app, .app *, .passage-content *, .questions-content *)) {
+  font-size: var(--admin-title);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+
+:is(#studioHub .admin-shell, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop)
+  :is(h2, .admin-brand strong, .admin-auth-brand span):not(:where(.document-editor-content *, .ProseMirror *, .preview-reading-layout article > div *, .preview-answer-table td:last-child *, .app, .app *, .passage-content *, .questions-content *)) {
+  font-size: var(--admin-section);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -.015em;
+}
+
+:is(#studioHub .admin-shell, #studioHub .admin-portal-header, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop)
+  :is(h3, h4, h5, h6, .admin-brand strong, .admin-portal-brand > span, .editor-color, .import-test-heading > strong):not(:where(.document-editor-content *, .ProseMirror *, .preview-reading-layout article > div *, .preview-answer-table td:last-child *, .app, .app *, .passage-content *, .questions-content *)) {
+  font-size: var(--admin-subhead);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+:is(#studioHub .admin-shell, #studioHub .admin-portal-header, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop)
+  :is(small, kbd, th, .admin-sidebar nav h2, .admin-nav-count, .studio-eyebrow, .portal-eyebrow, .studio-small, .studio-tag,
+    .admin-status, .admin-quality-tag, .admin-index-row-meta, .admin-index-count, .admin-results-count, .admin-portal-brand strong,
+    .account-initials, .account-menu-heading > span, .admin-command-results h3, .admin-metrics span, .admin-table-footer label,
+    .editor-status, .editor-status > span):not(:where(.document-editor-content *, .ProseMirror *, .preview-reading-layout article > div *,
+    .preview-answer-table td:last-child *, .app, .app *, .passage-content *, .questions-content *)) {
+  font-size: var(--admin-label);
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+:is(#studioHub .admin-shell, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop)
+  :is(.studio-field, .admin-filters > label, .admin-student-filters > label, .admin-index-recursive) {font-size: var(--admin-label)}
+
+:is(#studioHub .admin-shell, #studioHub .admin-portal-header, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop)
+  :is(button, summary, .select-trigger):not(:where(.document-editor-content *, .ProseMirror *, .preview-reading-layout article > div *,
+    .app, .app *, .passage-content *, .questions-content *)) {line-height: 1.35}
+
+#studioHub .admin-portal-header .admin-portal-brand > span {font-size: var(--admin-subhead)}
+#studioHub .admin-portal-header .admin-portal-brand strong {font-size: var(--admin-label)}
+#studioHub .admin-portal-header :is(.admin-shortcut, .sign-in-button) {font-size: var(--admin-body)!important}
+/* Override only legacy !important declarations on Admin import chrome. */
+.import-preview-backdrop .import-preview>header h2 {font-size: var(--admin-section)!important}
+.import-preview-backdrop .import-preview>header p {font-size: var(--admin-body)!important}
+.import-preview-backdrop .import-preview-options label {font-size: var(--admin-label)!important}
+.import-preview-backdrop .import-candidate-list strong {font-size: var(--admin-body)!important}
+
+@media (max-width: 760px) {
+  :is(#studioHub .admin-shell, #studioHub .admin-portal-header, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop)
+    :is(button, .admin-sidebar nav a, .studio-primary, .studio-secondary, .studio-quiet, .select-trigger, .admin-index-options summary,
+      .admin-index-row-menu summary, summary, .account-menu a, .editor-color):not(:where(
+        .document-editor-content *, .ProseMirror *, .preview-reading-layout article > div *, .app, .app *, .passage-content *, .questions-content *)) {
+    min-height: 44px;
+  }
+  :is(#studioHub .admin-shell, #studioHub .admin-portal-header, .admin-command, .import-preview-backdrop)
+    :is(.admin-mobile-toggle, .admin-index-row-menu summary, .admin-index-options summary, .admin-table-footer button, .editor-tool, .editor-color) {
+    min-width: 44px;
+  }
+  #studioHub .admin-shell .admin-library-index .studio-table :is(th,td).admin-index-actions-col {width: 52px}
+  #studioHub .admin-shell .admin-library-index .admin-index-filters .custom-select {max-width: min(136px, 46%)}
+  /* Keep the 44px options button with the search instead of leaving it on a third row. */
+  #studioHub .admin-shell .admin-library-index .admin-index-toolbar {display: grid; grid-template-columns: repeat(3,minmax(0,1fr))}
+  #studioHub .admin-shell .admin-library-index .admin-index-search {grid-column: 1 / -1; grid-row: 1; margin-right: 52px}
+  #studioHub .admin-shell .admin-library-index .admin-index-filters {display: contents}
+  #studioHub .admin-shell .admin-library-index .admin-index-filters > :is(.custom-select,.admin-index-recursive) {grid-row: 2; min-width: 0; max-width: none}
+  #studioHub .admin-shell .admin-library-index .admin-index-options {grid-column: 3; grid-row: 1; justify-self: end}
+  #studioHub .admin-shell .admin-library-index .admin-index-options > div {top: 46px}
+  #studioHub .admin-shell .admin-library-index .admin-index-views {flex-wrap: wrap}
+  /* Editor metadata: a long passage title may not push section tools offscreen. */
+  #studioHub .admin-shell .studio-panel:has(> div > .document-editor) > div:first-child {flex-wrap: wrap; gap: 10px}
+  #studioHub .admin-shell .studio-panel:has(> div > .document-editor) > div:first-child > label:first-child {flex: 1 0 100%!important; min-width: 0}
+  #studioHub .admin-shell .studio-panel:has(> div > .document-editor) > div:first-child > label + label {margin: 0!important}
+  #studioHub .admin-shell .folder-destination-popup {max-width: 100%}
+  :is(#studioHub .admin-shell, main.admin-page, .admin-auth-page, .admin-command, .import-preview-backdrop)
+    :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):not(:where(
+       .document-editor-content *, .ProseMirror *, .preview-reading-layout article > div *, .app, .app *, .passage-content *, .questions-content *)) {
+    min-height: 44px;
+    font-size: var(--admin-subhead); /* Avoid iOS focusing into tiny form text. */
+  }
+  #studioHub .admin-shell .admin-library-index .admin-index-search svg {top: 14px}
+}

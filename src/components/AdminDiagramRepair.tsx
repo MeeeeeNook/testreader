@@ -60,7 +60,7 @@ export async function diagramPngData(file:File,decode=decodePng):Promise<string>
  return 'data:image/png;base64,'+btoa(binary);
 }
 
-export function replaceMissingReadingDiagram(part:EditablePart,target:DiagramTarget,src:string,description:string):DiagramPatch{
+export function replaceMissingReadingDiagram(part:EditablePart,target:DiagramTarget,src:string,description:string,preserveSourceBytes=false):DiagramPatch{
  const alt=description.trim();
  if(!alt||alt.length>160||/[\x00-\x1f\x7f]/.test(alt))throw Error('Enter a short image description (1–160 characters).');
  if(!/^data:image\/png;base64,[a-zA-Z0-9+/]+={0,2}$/.test(src)||src.length>MAX_PNG_BYTES*4/3+22){
@@ -72,8 +72,15 @@ export function replaceMissingReadingDiagram(part:EditablePart,target:DiagramTar
  const image=document.createElement('img');
  image.setAttribute('src',src);
  image.setAttribute('alt',alt);
+ const originalMarkup=old.node.outerHTML;
+ const index=before.indexOf(originalMarkup);
+ if(preserveSourceBytes&&(index<0||before.lastIndexOf(originalMarkup)!==index)){
+  throw Error('The original diagram notice cannot be replaced without reformatting other content.');
+ }
  old.node.replaceWith(image);
- const after=template.innerHTML;
+ const after=preserveSourceBytes
+  ? before.slice(0,index)+image.outerHTML+before.slice(index+originalMarkup.length)
+  : template.innerHTML;
  const publicPart={...part,[target.field]:after,questions:part.questions.map(({number,kind,missing})=>({number,kind,missing}))};
  if(new TextEncoder().encode(JSON.stringify(publicPart)).length>MAX_SECTION_BYTES){
   throw Error('This section is too close to the database size limit. Use a smaller PNG.');

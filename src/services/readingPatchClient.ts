@@ -1,3 +1,4 @@
+import {groupDiagramBatch,planDiagramBatch,type PreparedDiagramBatchItem} from './readingDiagramBatch';
 import {planReadingStructure,type ReadingStructureCase} from './readingStructure';
 import {doc,FieldPath,getDocFromServer,runTransaction,type DocumentData,type DocumentReference,type DocumentSnapshot} from 'firebase/firestore';
 import {auth,db} from '../firebase';
@@ -178,4 +179,61 @@ export async function applyReadingStructure(cases:ReadingStructureCase[],checked
     }catch(error){result.push({testId:c.testId,title:c.testId,editCount:c.questionNumbers.length,ready:false,message:error instanceof Error?error.message:'Not changed.'});}
   }
   return result;
+}
+
+async function readDiagramBatch(testId:string,items:PreparedDiagramBatchItem[],read:Reader){
+ const metaRef=doc(db,'tests',testId);
+ const meta=value(await read(metaRef),'Reading test') as SourceMeta;
+ if(meta.id!==testId||meta.skill!=='reading'||meta.deletedAt||
+   !Array.isArray(meta.sectionSummaries)||!meta.sectionSummaries.length||meta.sectionSummaries.length>3||
+   meta.sectionSummaries.some(p=>!p||typeof p.id!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(p.id)))throw Error('Target is not an editable Reading test.');
+ const sectionRefs=new Map(meta.sectionSummaries.map(section=>[section.id,doc(metaRef,'sections',section.id)]));
+ if(sectionRefs.size!==meta.sectionSummaries.length)throw Error('Live section IDs are invalid.');
+ const parts=await Promise.all([...sectionRefs].map(([id,ref])=>read(ref).then(s=>{
+  const part=value(s,'Reading section') as SourcePart;
+  if(part.id!==id||!Array.isArray(part.questions)||typeof part.questionHtml!=='string'||typeof part.passageHtml!=='string')
+    throw Error('Live section identity is inconsistent.');
+  return part;
+ })));
+ const keyDoc=value(await read(doc(db,'test_keys',testId)),'Private answer key');
+ if(keyDoc.testId!==testId||!keyDoc.keys||typeof keyDoc.keys!=='object'||Array.isArray(keyDoc.keys))
+  throw Error('The private key document could not be verified.');
+ return {meta,metaRef,sectionRefs,keyDoc,plan:planDiagramBatch(items,meta,parts)};
+}
+export async function previewReadingDiagrams(items:PreparedDiagramBatchItem[]):Promise<ReadingPatchCheck[]>{
+ const uid=ownerUid(),result:ReadingPatchCheck[]=[];
+ for(const [testId,group] of groupDiagramBatch(items)){
+  requireSameOwner(uid);
+  try{
+   const {meta}=await readDiagramBatch(testId,group,getDocFromServer);
+   result.push({testId,title:String(meta.title||testId),editCount:group.length,ready:true,message:'Ready to replace'});
+  }catch(error){result.push({testId,title:testId,editCount:group.length,ready:false,message:error instanceof Error?error.message:'Not verified.'});}
+ }
+ requireSameOwner(uid);
+ return result;
+}
+export async function applyReadingDiagrams(items:PreparedDiagramBatchItem[],checked:string[]):Promise<ReadingPatchCheck[]>{
+ const uid=ownerUid(), groups=groupDiagramBatch(items), result:ReadingPatchCheck[]=[];
+ if(checked.length!==groups.size||new Set(checked).size!==groups.size||checked.some(id=>!groups.has(id)))throw Error('Every exact test in this batch must pass dry run.');
+ for(const [testId,group] of groups){
+  try{
+   requireSameOwner(uid);
+   const title=await runTransaction(db,async tx=>{
+    requireSameOwner(uid);
+    const {meta,metaRef,sectionRefs,keyDoc,plan}=await readDiagramBatch(testId,group,ref=>tx.get(ref));
+    const test={schemaVersion:1,skill:'reading',parts:plan.parts.map(part=>({...part,questions:part.questions.map(q=>{
+     const key=keyDoc.keys[String(q.number)]||{};
+     return {...q,answer:String(key.answer??''),explanationHtml:String(key.explanationHtml??''),referenceQuote:String(key.referenceQuote??'')};
+    })}))} as EditableTest;
+    const hash=await contentHash(test), now=Math.max(Date.now(),meta.updatedAt+1);
+    requireSameOwner(uid);
+    for(const [id,questionHtml] of plan.questionHtml) tx.update(sectionRefs.get(id)!,{questionHtml});
+    tx.update(metaRef,{contentHash:hash,updatedAt:now});
+    return String(meta.title||testId);
+   });
+   firestoreAdapter.clearRoleCache();
+   result.push({testId,title,editCount:group.length,ready:true,message:'Replaced'});
+  }catch(error){result.push({testId,title:testId,editCount:group.length,ready:false,message:error instanceof Error?error.message:'Not changed.'});}
+ }
+ return result;
 }

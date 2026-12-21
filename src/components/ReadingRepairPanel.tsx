@@ -1,3 +1,4 @@
+import {AdminDiagramBatchPanel} from './AdminDiagramBatchPanel';
 import {ReadingStructureRepairPanel} from './ReadingStructureRepairPanel';
 import {useRef,useState} from 'react';
 import {READING_PATCH_MAX_BYTES,parseReadingPatch,type ReadingBatch} from '../services/readingPatch';
@@ -55,5 +56,6 @@ export function ReadingRepairPanel({onApplied}:{onApplied?:()=>Promise<void>}) {
       {!!written.length&&<div role="status"><p>{written.filter(row=>row.ready).length} of {written.length} tests updated. Each test was checked again just before saving.</p><ul>{written.map(row=><li key={row.testId}>{row.title}: {row.message}</li>)}</ul></div>}
     </>}
     <ReadingStructureRepairPanel onApplied={onApplied}/>
+    <AdminDiagramBatchPanel onApplied={onApplied}/>
   </details>;
 }
