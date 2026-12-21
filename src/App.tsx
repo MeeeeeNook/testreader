@@ -1,3 +1,4 @@
+import {listeningMiniClip} from "./services/listeningTimeline";
 import {createTestLaunch} from './services/sessionLaunch';
 import {testIntroductionPath} from './services/testUrls.js';
 import {EditorErrorBoundary} from './components/EditorErrorBoundary';
@@ -410,7 +411,7 @@ export default function App() {
           if(!alive)return;
           const section=target.section?(full.parts.find(p=>p.id===target.section!.id)||(!target.test.sectionSummaries?full.parts[target.section.index]:undefined)):null;
           if(target.section&&!section)throw new Error("This passage is unavailable.");
-          const chosen=section?{...full,sourceTestId:full.id,sectionIds:[section.id],parts:[section],duration:full.skill==='listening'?10:full.duration,title:section.title}:full;
+          const chosen=section?{...full,sourceTestId:full.id,sectionIds:[section.id],parts:[full.skill==='listening'?listeningMiniClip(section,full.parts):section],duration:full.skill==='listening'?10:full.duration,title:section.title}:full;
           const params=new URL(location,'https://studio.local').searchParams;
           if(!params.has('attempt')&&!page.solution){navigate(setupLink(full.id,section?.id),true);return;}
           const settings=directSession(params,chosen);setActiveTest(chosen);setActiveDirectSlug(page.slug);setActiveMode(settings.mode);setActiveDuration(settings.minutes);setActivePreview(false);
@@ -647,7 +648,7 @@ export default function App() {
       if (sectionPart) {
         chosen.sourceTestId = selectedTestFull.id;
         chosen.sectionIds = [sectionPart.id];
-        chosen.parts = [sectionPart];
+        chosen.parts = [chosen.skill==='listening'?listeningMiniClip(sectionPart,chosen.parts):sectionPart];
         if(chosen.skill==='listening')chosen.duration=10;
         chosen.id = `${selectedTestFull.id}_part_${setupSection}`;
         {const base=selectedTestFull.title.trim(),partTitle=(sectionPart.title||'').trim();chosen.title=partTitle&&partTitle.toLowerCase()!==base.toLowerCase()?`${base} — ${partTitle}`:base;}

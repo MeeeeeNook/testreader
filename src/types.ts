@@ -47,6 +47,8 @@ export interface EditablePart {
   audioName?: string;
   audioStart?: number;
   audioEnd?: number;
+  /** Mini session uses a shared source with no verified per-part boundaries. */
+  audioUnboundedShared?: boolean;
 }
 
 export interface ListeningRecording { id: string; name: string; url: string; size?: number }
