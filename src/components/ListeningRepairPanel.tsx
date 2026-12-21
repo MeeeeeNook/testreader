@@ -1,4 +1,5 @@
 import {ListeningStructuralMapsPanel} from './ListeningStructuralMapsPanel';
+import {SkydiveListeningQa} from './SkydiveListeningQa';
 import {AdminListeningAudioAssignments} from './AdminListeningAudioAssignments';
 import {useRef,useState} from 'react';
 import {Cam16ListeningRestore} from './Cam16ListeningRestore';
@@ -52,5 +53,5 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
       <ul>{(applied||checked).map(r=><li key={r.testId}>{r.title}: {r.message}</li>)}</ul>
      </div>}
    </>}
- </details><AdminListeningAudioAssignments onApplied={onApplied}/><ListeningStructuralMapsPanel onApplied={onApplied}/></>;
+ </details><AdminListeningAudioAssignments onApplied={onApplied}/><ListeningStructuralMapsPanel onApplied={onApplied}/><SkydiveListeningQa onApplied={onApplied}/></>;
 }
