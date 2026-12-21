@@ -1,6 +1,8 @@
+import {ListeningStructuralMapsPanel} from './ListeningStructuralMapsPanel';
 import {AdminListeningAudioAssignments} from './AdminListeningAudioAssignments';
 import {useRef,useState} from 'react';
 import {Cam16ListeningRestore} from './Cam16ListeningRestore';
+import {ListeningExplanationReview} from './ListeningExplanationReview';
 import {listeningRepairMax,parseListeningRepair,type ListeningBatch} from '../services/listeningRepair';
 import type {ReadingPatchCheck} from '../services/readingPatchClient';
 
@@ -18,6 +20,7 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
    <summary>Apply reviewed Listening repairs</summary>
    <p>Dry run checks this file against the current tests and writes nothing. Only the reviewed answer keys, short wording edits, and exact private transcript moves are supported. Audio, images, and answer controls are not changed by JSON reviews.</p>
    <Cam16ListeningRestore onApplied={onApplied}/>
+   <ListeningExplanationReview onApplied={onApplied}/>
    <label>Listening review JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={event=>{
     const file=event.currentTarget.files?.[0];event.currentTarget.value='';
     if(pending.current)return;
@@ -49,5 +52,5 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
       <ul>{(applied||checked).map(r=><li key={r.testId}>{r.title}: {r.message}</li>)}</ul>
      </div>}
    </>}
- </details><AdminListeningAudioAssignments onApplied={onApplied}/></>;
+ </details><AdminListeningAudioAssignments onApplied={onApplied}/><ListeningStructuralMapsPanel onApplied={onApplied}/></>;
 }
