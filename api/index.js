@@ -133,7 +133,7 @@ async function loadAssessment(store, request, admin) {
     throw new AssessmentError(400, "Choose between one and four source sections.");
   }
   const sources = custom ? request.sourceSections : [{ testId: request.testId }];
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   const keys = {};
   const parts = [];
   const transcripts = {};
@@ -143,14 +143,14 @@ async function loadAssessment(store, request, admin) {
   let skill;
   for (const source of sources) {
     if (!validId(source.testId) || custom && !validId(source.sectionId)) throw new AssessmentError(400, "Invalid test or section identifier.");
-    let data = cache.get(source.testId);
+    let data = cache2.get(source.testId);
     if (!data) {
       const meta = await store.test(source.testId);
       if (!meta || !admin && (meta.status !== "published" || meta.deletedAt)) throw new AssessmentError(404, "This test is unavailable.");
       const [sections, keyData] = await Promise.all([store.sections(source.testId), store.keys(source.testId)]);
       if (!keyData) throw new AssessmentError(409, "Answer keys are missing. Ask an administrator to re-import this test.");
       data = { meta, sections: sections.sort((a, b) => (a.index ?? 0) - (b.index ?? 0)), keyData };
-      cache.set(source.testId, data);
+      cache2.set(source.testId, data);
     }
     if (skill && skill !== data.meta.skill) throw new AssessmentError(400, "A mock must use the same test skill throughout.");
     skill = data.meta.skill;
@@ -188,7 +188,7 @@ async function loadAssessment(store, request, admin) {
     }
   }
   if (!parts.some((p) => p.numbers.length)) throw new AssessmentError(409, "This test has no questions.");
-  const first = cache.values().next().value;
+  const first = cache2.values().next().value;
   return { parts, keys, transcripts, questionMeta, title: custom ? "Custom Mock" : first.meta.title, skill };
 }
 function markAssessment(assessment, responses) {
@@ -412,14 +412,14 @@ function registerTeacherExam(app2, { caller: caller2, backend: backend2, grade, 
 // server/catalogRoutes.ts
 var publicFields = ["id", "slug", "title", "skill", "source", "originSource", "access", "status", "duration", "audioFiles", "coverImage", "passages", "passageTitles", "sectionSummaries", "questions", "updatedAt", "createdAt", "folderId", "folderPath", "fullTestMenuFolders", "folderPages"];
 function registerCatalogRoutes(app2, backend2, fail, now = Date.now) {
-  let cache, pending;
+  let cache2, pending;
   const load = () => {
-    if (cache && cache.until > now()) return Promise.resolve(cache.tests);
+    if (cache2 && cache2.until > now()) return Promise.resolve(cache2.tests);
     if (pending) return pending;
     pending = (async () => {
       const snapshot = await backend2().db.collection("tests").where("status", "==", "published").get();
       const tests = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })).filter((test) => test.status === "published" && !test.deletedAt).map((test) => Object.fromEntries(publicFields.filter((field) => test[field] !== void 0).map((field) => [field, test[field]])));
-      cache = { until: now() + 3e5, tests };
+      cache2 = { until: now() + 3e5, tests };
       return tests;
     })();
     void pending.finally(() => {
@@ -433,9 +433,9 @@ function registerCatalogRoutes(app2, backend2, fail, now = Date.now) {
       const tests = await load();
       res.set("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=3600").json({ tests });
     } catch (error) {
-      if (cache) {
-        cache.until = now() + 6e4;
-        res.set("Cache-Control", "public,max-age=60,s-maxage=60").json({ tests: cache.tests, stale: true });
+      if (cache2) {
+        cache2.until = now() + 6e4;
+        res.set("Cache-Control", "public,max-age=60,s-maxage=60").json({ tests: cache2.tests, stale: true });
         return;
       }
       fail(res, error);
@@ -1189,6 +1189,88 @@ Disallow: /api/
 Sitemap: ${(process.env.PUBLIC_SITE_URL || STUDENT_ORIGIN).replace(/\/$/, "")}/sitemap.xml`));
 }
 
+// server/homeOwner.ts
+import crypto from "node:crypto";
+var CERTS = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
+var PROJECT = "vungocmanhcuong-home";
+var OWNER = "manhcuong2006ht@gmail.com";
+var cache = { until: 0, certs: null };
+async function certs(force = false) {
+  if (!force && cache.certs && Date.now() < cache.until) return cache.certs;
+  const r = await fetch(CERTS, { signal: AbortSignal.timeout(5e3) });
+  if (!r.ok) throw new Error("certs " + r.status);
+  const age = /max-age=(\d+)/.exec(r.headers.get("cache-control") || "");
+  cache = { certs: await r.json(), until: Date.now() + Math.min(Number(age?.[1] || 3600), 21600) * 1e3 };
+  return cache.certs;
+}
+async function isHomeOwner(authorization) {
+  try {
+    const token = (/^Bearer (\S+)$/i.exec(String(authorization || "")) || [])[1];
+    const [h, p, s, extra] = (token || "").split(".");
+    if (!s || extra !== void 0) return false;
+    const head2 = JSON.parse(Buffer.from(h, "base64url").toString());
+    if (head2.alg !== "RS256" || typeof head2.kid !== "string") return false;
+    let pem = (await certs())[head2.kid];
+    if (!pem) pem = (await certs(true))[head2.kid];
+    if (!pem) return false;
+    const ok = crypto.verify("RSA-SHA256", Buffer.from(h + "." + p), crypto.createPublicKey(pem), Buffer.from(s, "base64url"));
+    if (!ok) return false;
+    const c = JSON.parse(Buffer.from(p, "base64url").toString());
+    const now = Date.now() / 1e3;
+    return c.aud === PROJECT && c.iss === "https://securetoken.google.com/" + PROJECT && typeof c.sub === "string" && c.sub.length > 0 && c.exp > now && c.iat <= now + 300 && c.email === OWNER && c.email_verified === true;
+  } catch {
+    return false;
+  }
+}
+
+// server/homeStats.ts
+var num = (v) => typeof v === "number" && Number.isFinite(v) ? v : v && typeof v.toMillis === "function" ? v.toMillis() : null;
+function registerHomeStats(app2, backend2, storage) {
+  app2.get("/api/home-stats", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!await isHomeOwner(req.headers.authorization)) {
+      res.status(401).json({ error: "Kh\xF4ng c\xF3 quy\u1EC1n." });
+      return;
+    }
+    try {
+      const { db } = backend2();
+      const [usersSnap, testsCount, published] = await Promise.all([
+        db.collection("users").limit(500).get(),
+        db.collection("tests").count().get(),
+        db.collection("tests").where("status", "==", "published").count().get().catch(() => null)
+      ]);
+      const students = await Promise.all(usersSnap.docs.map(async (doc) => {
+        const u = doc.data() || {};
+        const last = await doc.ref.collection("attempts").orderBy("createdAt", "desc").limit(1).get().catch(() => null);
+        const a = last && !last.empty ? last.docs[0].data() : null;
+        return {
+          id: doc.id,
+          name: String(u.name || "").slice(0, 80) || "Ch\u01B0a \u0111\u1EB7t t\xEAn",
+          joined: num(u.createdAt),
+          status: u.status === "suspended" ? "suspended" : "active",
+          last: a ? { at: num(a.createdAt), band: typeof a.band === "number" ? a.band : null, correct: a.result?.correct ?? null, total: a.result?.gradable ?? a.result?.total ?? null, test: String(a.testTitle || "").slice(0, 120), skill: a.skill || null, mode: a.mode || null } : null
+        };
+      }));
+      students.sort((x, y) => (y.last?.at || 0) - (x.last?.at || 0));
+      const lastData = students.reduce((m, s) => Math.max(m, s.last?.at || 0), 0) || null;
+      res.json({
+        site: "ielts",
+        storage: storage(),
+        users: usersSnap.size,
+        tests: testsCount.data().count,
+        published: published ? published.data().count : null,
+        recent: students.filter((s) => s.last?.at).slice(0, 8).map((s) => ({ name: s.name, at: s.last.at })),
+        students,
+        lastData,
+        version: (process.env.VERCEL_GIT_COMMIT_MESSAGE || "").split("\n")[0].slice(0, 120) || null
+      });
+    } catch (e) {
+      console.error("home-stats", e);
+      res.status(500).json({ error: "Kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c s\u1ED1 li\u1EC7u." });
+    }
+  });
+}
+
 // server/app.ts
 import express from "express";
 
@@ -1563,6 +1645,7 @@ app.post("/api/content-report", async (req, res) => {
 });
 registerTestPageRoutes(app, { caller, optionalCaller, backend, apiError });
 registerPortalRoutes(app, { caller, backend, apiError });
+registerHomeStats(app, backend, () => readR2Config() ? "Firestore + Cloudflare R2" : "Firestore + Firebase Storage");
 app.use("/api", (_req, res) => res.status(404).json({ error: "API route not found. Check that the Express backend is deployed.", code: "API_ROUTE_NOT_FOUND" }));
 var app_default = app;
 export {
