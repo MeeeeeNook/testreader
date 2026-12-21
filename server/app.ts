@@ -12,6 +12,7 @@ import {registerMediaRoutes} from './mediaRoutes';
 import {getStorage} from "firebase-admin/storage";
 import {summarizeFiles} from "../src/services/storageUsage";
 import { registerPortalRoutes } from "./portalRoutes";
+import {registerHomeStats} from './homeStats';
 import express from "express";
 import { verifyIdentity } from "./identity";
 import { randomUUID } from "node:crypto";
@@ -404,6 +405,7 @@ app.post("/api/content-report",async(req,res)=>{
 
 registerTestPageRoutes(app,{caller,optionalCaller,backend,apiError});
 registerPortalRoutes(app, {caller, backend, apiError});
+registerHomeStats(app,backend,()=>readR2Config()?'Firestore + Cloudflare R2':'Firestore + Firebase Storage');
 
 // Unknown API requests must never be served the frontend HTML with status 200.
 app.use("/api", (_req, res) => res.status(404).json({ error: "API route not found. Check that the Express backend is deployed.", code: "API_ROUTE_NOT_FOUND" }));
