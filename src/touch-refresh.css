@@ -1,0 +1,90 @@
+/* Touch-friendly layer, loaded last. Targets: 44px tap areas, a compact test screen on phones,
+   tappable True/False/Not Given chips and calmer passage spacing. */
+
+/* ---------- Answer chips (True / False / Not Given) ---------- */
+.choice-chips{display:inline-flex;flex-wrap:wrap;gap:8px;vertical-align:middle;margin:4px 0}
+.choice-chips button{min-height:44px;min-width:64px;padding:8px 14px;border:1.5px solid #cfdccb;border-radius:10px;background:#fff;color:#334a39;font:600 14px/1.2 var(--sans,system-ui,sans-serif);letter-spacing:.02em;cursor:pointer;touch-action:manipulation;transition:background .12s,border-color .12s}
+.choice-chips button:hover:not(:disabled){border-color:#7f9f84;background:#f4f8f1}
+.choice-chips button.is-chosen{background:#2f6b4c;border-color:#2f6b4c;color:#fff}
+.choice-chips button:focus-visible{outline:3px solid #8fb39a;outline-offset:2px}
+.choice-chips button:disabled{cursor:default;opacity:.75}
+.choice-chips button:disabled.is-chosen{opacity:1}
+.fill-field:has(.choice-chips){display:block;margin:6px 0 10px}
+.fill-field:has(.choice-chips)>label{display:block;margin-bottom:4px}
+
+/* ---------- Form controls & dropdowns ---------- */
+.select-popover [role=option]{min-height:44px}
+.fill-input{min-height:44px;font-size:16px}
+.option-row{min-height:44px;align-items:center}
+.option-row input[type=radio],.option-row input[type=checkbox]{width:20px;height:20px;flex:0 0 20px}
+
+/* Blank imported paragraphs never open gaps */
+.reading-content p:empty,.questions-pane p:empty{display:none}
+
+/* ---------- Test screen toolbar ---------- */
+.app .reader-icon{min-width:44px;height:44px;width:auto;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.app .reader-icon .tool-label{font-size:12px;font-weight:600}
+.reader-more{display:none!important}
+.reader-secondary-tools{display:contents}
+.app .reader-back{min-height:44px}
+.app .reader-passage-tabs button{min-height:44px}
+.app .mobile-tab{min-height:44px}
+
+/* ---------- Bottom question bar ---------- */
+.app .compact-reader-footer{min-height:60px;padding:8px 14px}
+.app .compact-reader-footer .question-nav{scrollbar-width:none}
+.app .compact-reader-footer .question-nav::-webkit-scrollbar{display:none}
+.app .compact-reader-footer .question-chip{flex:0 0 36px;width:36px;height:36px;font-size:13px;border-radius:8px}
+.app .compact-reader-footer .flag-mode-button,.app .reader-footer-actions button{min-height:44px}
+.app .reader-footer-actions .studio-primary{padding:0 18px}
+
+@media (pointer:coarse){
+  .app .compact-reader-footer .question-chip{flex-basis:44px;width:44px;height:44px;font-size:14px}
+  .portal-pagination button,.catalog-folder-link,.student-filter-toggle,.portal-skill-tabs button,.collection-view-tabs button{min-height:44px}
+  .catalog-filter-panel label{min-height:44px;display:flex;align-items:center;gap:10px}
+  .catalog-filter-panel input[type=checkbox]{width:20px;height:20px}
+  .select-trigger{min-height:44px}
+}
+
+/* ---------- Phones ---------- */
+@media (max-width:700px){
+  /* One compact header row: back, title, timer, and a More menu for rarely used tools */
+  .app .reader-toolbar{flex-wrap:nowrap;padding:6px 8px;gap:6px;min-height:56px}
+  .app .reader-back{padding:0 10px;font-size:0;gap:0}
+  .app .reader-back svg{width:20px;height:20px}
+  .reader-test-heading{flex:1 1 auto;min-width:0;overflow:hidden}
+  .reader-test-heading strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .app .reader-actions{width:auto;flex:0 0 auto;gap:4px!important;position:relative}
+  .app .reader-icon .tool-label{display:none}
+  .reader-more{display:inline-flex!important}
+  .reader-secondary-tools{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:60;flex-direction:column;align-items:stretch;gap:4px;min-width:190px;padding:6px;background:#fff;border:1px solid #dce5dd;border-radius:12px;box-shadow:0 14px 40px #1d33251f}
+  .reader-secondary-tools.is-open{display:flex}
+  .reader-secondary-tools .reader-icon,.reader-secondary-tools .share-button,.reader-secondary-tools button{justify-content:flex-start;width:100%;height:44px;border:0;background:transparent}
+  .reader-secondary-tools .reader-icon .tool-label{display:inline}
+  .reader-secondary-tools .share-test{display:block}
+  .reader-secondary-tools .share-button-compact::after{content:'Share';font-size:12px;font-weight:600}
+  /* Part tabs scroll sideways without a visible bar */
+  .app .reader-passage-tabs{overflow-x:auto;scrollbar-width:none;padding:6px 8px}
+  .app .reader-passage-tabs::-webkit-scrollbar{display:none}
+  .app .reader-passage-tabs button{flex:0 0 auto}
+  /* Bottom bar: only the current part's numbers, each a full 44px target */
+  .app .compact-reader-footer{flex-wrap:wrap;gap:6px 8px;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  .app .compact-reader-footer .question-nav{order:3;flex:1 0 100%;gap:6px}
+  .app .compact-reader-footer .question-chip{flex:0 0 44px;width:44px;height:44px;font-size:14px}
+  .app .compact-reader-footer .question-chip:not(.current-part){display:none}
+  .app .compact-reader-footer .reader-footer-actions{margin-left:auto}
+  .app .reader-footer-actions .studio-primary{font-size:14px}
+  /* Test introduction: modes first, cover smaller */
+  .intro-overview .test-cover-image{max-height:110px;width:100%;object-fit:cover;border-radius:12px}
+  .test-introduction>footer,.test-setup>footer{position:sticky;bottom:0;z-index:5;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  .test-setup>footer button{min-height:48px;flex:1}
+  .time-choices button,.mode-card{min-height:48px}
+}
+
+/* ---------- Catalogue loading skeleton ---------- */
+.catalog-skeleton .skeleton-card{min-height:240px;display:flex;flex-direction:column;gap:10px;padding:0 0 16px;overflow:hidden;pointer-events:none}
+.catalog-skeleton .skeleton-card i{display:block;height:130px;background:#edf2ea}
+.catalog-skeleton .skeleton-card b{display:block;height:14px;margin:0 16px;border-radius:6px;background:#edf2ea}
+.catalog-skeleton .skeleton-card b+b{width:55%}
+@media (prefers-reduced-motion:no-preference){.catalog-skeleton .skeleton-card i,.catalog-skeleton .skeleton-card b{animation:skeleton-pulse 1.2s ease-in-out infinite alternate}}
+@keyframes skeleton-pulse{from{opacity:1}to{opacity:.55}}

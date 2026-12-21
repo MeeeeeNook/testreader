@@ -636,7 +636,7 @@ export default function App() {
         chosen.parts = [sectionPart];
         if(chosen.skill==='listening')chosen.duration=10;
         chosen.id = `${selectedTestFull.id}_part_${setupSection}`;
-        chosen.title = `${selectedTestFull.title} — ${sectionPart.title}`;
+        {const base=selectedTestFull.title.trim(),partTitle=(sectionPart.title||'').trim();chosen.title=partTitle&&partTitle.toLowerCase()!==base.toLowerCase()?`${base} — ${partTitle}`:base;}
       }
     }
 
@@ -1119,7 +1119,7 @@ export default function App() {
             {route === "sign-in" && <SignInView location={location} onNavigate={navigate}/>}
             {route === "home" && authReady && <HomeView settings={websiteUI} tests={visibleCatalog} attempts={attempts} profile={profile} onNavigate={navigate} onUpdateProfile={handleUpdateProfile} />}
             {route==='folder'&&<FolderPage id={route==='folder'?page.id||'':decodeURIComponent(catalogFolder![1])} folders={folders} tests={visibleCatalog} profile={profile} attempts={attempts} location={catalogLocation} onNavigate={navigate} loading={!catalogLoaded} loadSummary={loadCatalogSummary}/>}
-            {["library", "practice", "full"].includes(route) && !(route==='test'&&catalogFolder) && <PracticeCatalog folders={folders} tests={visibleCatalog} profile={profile} attempts={attempts} full={route === "full"||(route==='test'&&setupBackground.current.startsWith('/full-tests'))} category={page.category} location={route==='test'?setupBackground.current:location} onNavigate={navigate} loadSummary={loadCatalogSummary} />}
+            {["library", "practice", "full"].includes(route) && !(route==='test'&&catalogFolder) && <PracticeCatalog folders={folders} tests={visibleCatalog} profile={profile} attempts={attempts} full={route === "full"||(route==='test'&&setupBackground.current.startsWith('/full-tests'))} category={page.category} location={route==='test'?setupBackground.current:location} onNavigate={navigate} loadSummary={loadCatalogSummary} loading={!catalogLoaded} />}
 
 
 

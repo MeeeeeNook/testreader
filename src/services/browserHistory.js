@@ -97,3 +97,18 @@ export function createBrowserHistory(win, changed) {
   };
 }
 
+
+// Plain page loads between unrelated areas keep memory low; the app stays client-side only where
+// state must carry over: inside a test (setup, workspace, review), inside the admin studio and
+// while browsing the catalogue (filters, collections and paging).
+const CLIENT_GROUPS = [
+  ["test", "workspace", "reading", "notfound"],
+  ["admin", "editor", "students", "content-admin", "contributions-admin"],
+  ["practice", "full", "library", "folder"],
+];
+export function needsFullLoad(fromPath, toPath) {
+  const from = parseRoute(fromPath).name, to = parseRoute(toPath).name;
+  if (from === to) return false;
+  if (CLIENT_GROUPS[0].includes(from) || CLIENT_GROUPS[0].includes(to)) return false;
+  return !CLIENT_GROUPS.some(group => group.includes(from) && group.includes(to));
+}
