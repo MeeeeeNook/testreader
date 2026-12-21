@@ -38,9 +38,9 @@ export function AnswerControl({ slot, part, responses, showAnswers, disabled, on
 }
 
 // React owns the controls; source HTML supplies only sanitized layout placeholders.
-export function QuestionLayout({ html, renderSlot }: { html: string; renderSlot: (id: string) => React.ReactNode }) {
+export function QuestionLayout({ html, renderSlot, previewImageUrls }: { html: string; renderSlot: (id: string) => React.ReactNode; previewImageUrls?: ReadonlySet<string> }) {
   const root = useRef<HTMLDivElement>(null);
-  const safeHtml = useMemo(() => cleanLayout(html), [html]);
+  const safeHtml = useMemo(() => cleanLayout(html, previewImageUrls), [html, previewImageUrls]);
   const [targets, setTargets] = useState<{ id: string; element: HTMLElement }[]>([]);
   useLayoutEffect(() => {
     const placeholders = root.current?.querySelectorAll<HTMLElement>('[data-slot]');

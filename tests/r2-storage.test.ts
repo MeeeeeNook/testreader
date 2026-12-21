@@ -20,7 +20,7 @@ test('R2 upload tickets deduplicate stored objects and reject denied credentials
  assert.equal((await checkR2(config,async()=>new Response(null,{status:404}))).ready,true);
 });
 test('media routes deny unauthenticated callers before reading any storage configuration',async()=>{
- const routes=new Map<string,Function>();registerMediaRoutes({post:(path:string,handler:Function)=>routes.set(path,handler)} as any,async()=>{throw Object.assign(new Error('Sign in'),{status:401})},()=>{throw Error('Must not read bucket')});
+ const routes=new Map<string,Function>();registerMediaRoutes({get:()=>{},post:(path:string,handler:Function)=>routes.set(path,handler)} as any,async()=>{throw Object.assign(new Error('Sign in'),{status:401})},()=>{throw Error('Must not read bucket')});
  for(const handler of routes.values()){let status=0,body:any;const res:any={status:(value:number)=>{status=value;return res},json:(value:any)=>{body=value}};await handler({},res);assert.equal(status,401);assert.match(body.error,/Sign in/)}
 });
 
@@ -32,4 +32,30 @@ test('SigV4 matches the published AWS S3 query-signing test vector',()=>{
 
 test('R2 storage inventory counts paginated media without downloading recordings',async()=>{
  let calls=0;const result=await listR2Files(config,async(url:any)=>{calls++;assert.equal(new URL(url).searchParams.get('list-type'),'2');return new Response(calls===1?'<ListBucketResult><Contents><Key>audio/a.mp3</Key><Size>100</Size></Contents><IsTruncated>true</IsTruncated><NextContinuationToken>next&amp;token</NextContinuationToken></ListBucketResult>':'<ListBucketResult><Contents><Key>images/b.png</Key><Size>50</Size></Contents><IsTruncated>false</IsTruncated></ListBucketResult>')});assert.equal(calls,2);assert.equal(result.truncated,false);assert.deepEqual(result.files,[{name:'audio/a.mp3',size:100},{name:'images/b.png',size:50}]);
+});
+
+test('public image redirect uses only the configured R2 origin and prefix, never request targets', async () => {
+ const routes=new Map<string,Function>();
+ registerMediaRoutes({get:(path:string,handler:Function)=>routes.set(path,handler),post:()=>{}} as any,async()=>{throw Error('public reads must not require admin')},()=>{throw Error('must not read Firebase')});
+ const image=routes.get('/api/media/images/:name')!;
+ const values={R2_ACCOUNT_ID:'1'.repeat(32),R2_ACCESS_KEY_ID:'a',R2_SECRET_ACCESS_KEY:'b',R2_BUCKET_NAME:'ielts-test',R2_PUBLIC_BASE_URL:'https://media.example.test/ielts/cache'};
+ const original=Object.fromEntries(Object.keys(values).map(key=>[key,process.env[key]]));
+ const name='a'.repeat(64)+'.png';
+ function call(input:string) {
+  let status=0,location='';
+  const result={set(){return this},redirect(code:number,target:string){status=code;location=target;return this},sendStatus(code:number){status=code;return this}};
+  image({params:{name:input},query:{url:'https://evil.example/'},headers:{host:'evil.example','x-forwarded-host':'evil.example'}}, result);
+  return {status,location};
+ }
+ try {
+  Object.assign(process.env,values);
+  assert.deepEqual(call(name),{status:302,location:values.R2_PUBLIC_BASE_URL+'/images/'+name});
+  for(const bad of ['../'+name,'https://evil.example/'+name,name+'?redirect=https://evil.example/',name.replace('.png','.svg'),name.toUpperCase(),name+'%0A']){
+   assert.deepEqual(call(bad),{status:404,location:''});
+  }
+  for(const key of Object.keys(values))delete process.env[key];
+  assert.deepEqual(call(name),{status:404,location:''});
+ }finally{
+  for(const [key,value]of Object.entries(original))if(value===undefined)delete process.env[key];else process.env[key]=value;
+ }
 });
