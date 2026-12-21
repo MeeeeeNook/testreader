@@ -9,7 +9,7 @@ import {Select} from "./Select";
 import {FolderPicker} from "./FolderPicker";
 import {folderOptions,folderLocation,testInFolder,type LibraryFolder} from "../services/folders";
 import {FolderManager} from "./FolderManager";
-import {Plus,Upload,LayoutDashboard,Files,Folder,Users} from "lucide-react";
+import {Plus,Upload,Search,Ellipsis,SlidersHorizontal} from "lucide-react";
 import {catalogIssues} from "../services/testAudit";
 import { compareTests, sortOptions } from "../services/catalog";
 import { ConfirmActionDialog } from "./ConfirmActionDialog";
@@ -105,7 +105,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [recursive, setRecursive] = useState(section!=='folders');
   useEffect(()=>{setSelected([]);},[tab,search,collectionFilter,skillFilter,statusFilter,qualityFilter,recursive]);
   useEffect(()=>{if(section==='folders'){setSkillFilter('');setRecursive(false);}},[section]);
-  const [renamePath, setRenamePath] = useState("");
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -143,6 +142,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       const q = search.trim().toLowerCase();
       return (
         t.title.toLowerCase().includes(q) ||
+        (t.source || '').toLowerCase().includes(q) ||
         (t.passageTitles || []).some(title=>title.toLowerCase().includes(q)) ||
         folderLocation(t.folderId,folders).toLowerCase().includes(q)
       );
@@ -151,105 +151,65 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
 
   const visibleTests=filteredTests;
+  const matchingIds=new Set(filteredTests.map(test=>test.id));
+  const selectedIds=selected.filter(id=>matchingIds.has(id));
+  const allSelected=filteredTests.length>0&&selectedIds.length===filteredTests.length;
+  const filterActive=Boolean(search||skillFilter||statusFilter||qualityFilter||collectionFilter);
+  const showTools=section==='tests'||section==='archive'||section==='trash'||section==='folders';
 
   const filteredReports = reports.filter(r => (reportFilter==='all'||r.status===reportFilter) && (!reportCategory||r.category===reportCategory) && (r.testTitle+' '+r.message+' '+r.category).toLowerCase().includes(reportSearch.trim().toLowerCase())).sort((a,b)=>b.createdAt-a.createdAt);
   const clearFilters=()=>{setSearch('');setSkillFilter('');setStatusFilter('');setQualityFilter(false);setCollectionFilter('');};
   const exportCatalog=()=>downloadCsv('test-catalog.csv',[['Title','Skill','Status','Folder','Questions','Parts','Updated','Warnings'],...filteredTests.map(t=>[t.title,t.skill,t.status,folderLocation(t.folderId,folders),t.questions,t.passages,new Date(t.updatedAt).toISOString(),catalogIssues(t).join('; ')])]);
 
-  const renderTestList=()=> <div className={"folder-tests-content "+(compact?"admin-density-compact":"")}>          <h3 className="folder-tests-heading">Tests {collectionFilter==='unfiled'?'without a folder':collectionFilter?'in '+(folders.find(f=>f.id===collectionFilter)?.name||'this folder'):section==='folders'?'at top level':''} <small>({filteredTests.length})</small></h3>
-          <div className="admin-view-tabs" aria-label="Quick library filters">{[['','All tests'],['published','Published'],['draft','Drafts']].map(([value,label])=><button key={label} aria-pressed={statusFilter===value&&!qualityFilter} onClick={()=>{setStatusFilter(value);setQualityFilter(false)}}>{label}</button>)}<button aria-pressed={qualityFilter} onClick={()=>{setQualityFilter(v=>!v);setStatusFilter('')}}>Needs review</button><span className="admin-results-count" role="status">{filteredTests.length} results</span></div>
-          <div className="admin-filters">{section==='folders'&&<label><input type="checkbox" checked={recursive} onChange={e=>setRecursive(e.target.checked)}/>Include subfolders</label>}
-            <label>Skill<Select value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="">All skills</option><option value="reading">Reading</option><option value="listening">Listening</option></Select></label>
-            <label>Status<Select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></Select></label>
-            <label><input type="checkbox" checked={qualityFilter} onChange={e=>setQualityFilter(e.target.checked)}/> Needs content review</label>
-            <label>
-              Sort tests
-              <Select value={sort} onChange={(e) => setSort(e.target.value)}>
-                {sortOptions.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
-              </Select>
-            </label>
-            {section!=="folders"&&<label>
-              Folder
-              <Select
-                value={collectionFilter}
-                onChange={(e) => {
-                  setCollectionFilter(e.target.value);
-                  setRenamePath(e.target.value);
-                  setSelected([]);
-                }}
-              >
-                <option value="">All folders</option><option value="unfiled">Unfiled</option>{folderOptions(folders).map(f=><option key={f.id} value={f.id}>{f.path}</option>)}
-              </Select>
-            </label>}
-            <button className="studio-secondary" onClick={onViewStudents}>
-              View student attempts
-            </button>
-          </div>
-          <div className="admin-list-tools"><span>Select rows for bulk actions.</span><button className="studio-quiet" onClick={clearFilters}>Reset filters</button><button className="studio-quiet" aria-pressed={compact} onClick={()=>setCompact(v=>!v)}>{compact?'Show passage titles':'Compact rows'}</button><button className="studio-secondary" disabled={!filteredTests.length} onClick={exportCatalog}>Export filtered CSV</button></div>
-          {selected.length > 0 && (
-            <div className="admin-bulk">
-              <strong>{selected.length} selected</strong><button className="studio-quiet" disabled={busy} onClick={()=>setSelected([])}>Clear selection</button>
-              {onExportSelected&&<button className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onExportSelected(selected))}>Export selected</button>}
-              <FolderPicker folders={folders} value={collection} onChange={setCollection} label="Move to"/>
-              <button
-                className="studio-secondary"
-                disabled={busy || tab === "trash"}
-                onClick={() =>
-                  void run(() => onSetCollection(selected, collection))
-                }
-              >
-                Move to folder
-              </button>
-              {tab !== "trash" && (
-                <>
-                  <button
-                    className="studio-secondary"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => onSetStatus(selected, "published"))
-                    }
-                  >
-                    Publish
-                  </button>
-                  <button
-                    className="studio-secondary"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => onSetStatus(selected, "draft"))
-                    }
-                  >
-                    Make draft
-                  </button>
-                  <button
-                    className="studio-secondary studio-danger"
-                    disabled={busy}
-                    onClick={() => setDeleteIds(selected)}
-                  >
-                    Delete
-                  </button>
-                </>
-              )}
-              {tab === "trash" && (
-                <><button className="studio-secondary studio-danger" disabled={busy||!selected.length||!onPermanentDelete} onClick={()=>setPurgeIds(selected)}>Delete permanently</button><button
-                  className="studio-secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      for (const id of selected) await onRestoreTest(id);
-                    })
-                  }
-                >
-                  Restore selected
-                </button></>
-              )}
+  const renderTestList=()=> <section aria-label="Tests" className={"admin-library-index folder-tests-content "+(compact?"admin-density-compact":"")}>
+    {section==='folders'&&<h2 className="folder-tests-heading">Tests {collectionFilter==='unfiled'?'without a folder':collectionFilter?'in '+(folders.find(f=>f.id===collectionFilter)?.name||'this folder'):'at this level'}</h2>}
+    {selectedIds.length===0 ? <div className="admin-index-controls">
+      {tab==='tests'&&<div className="admin-index-views" aria-label="Status filters">
+        {[['','All tests'],['published','Published'],['draft','Drafts']].map(([value,label])=>
+          <button type="button" key={label} aria-pressed={statusFilter===value&&!qualityFilter} onClick={()=>{setStatusFilter(value);setQualityFilter(false)}}>{label}</button>)}
+        <button type="button" aria-pressed={qualityFilter} onClick={()=>{setQualityFilter(v=>!v);setStatusFilter('')}}>Needs review</button>
+      </div>}
+      <div className="admin-index-toolbar">
+        <label className="admin-index-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search tests" placeholder="Search tests…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+        <div className="admin-index-filters">
+          <Select searchable={false} aria-label="Skill" value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="">All skills</option><option value="reading">Reading</option><option value="listening">Listening</option></Select>
+          {section!=='folders'?<Select aria-label="Folder" value={collectionFilter} onChange={e=>setCollectionFilter(e.target.value)}><option value="">All folders</option><option value="unfiled">Unfiled</option>{folderOptions(folders).map(f=><option key={f.id} value={f.id}>{f.path}</option>)}</Select>:<label className="admin-index-recursive"><input type="checkbox" checked={recursive} onChange={e=>setRecursive(e.target.checked)}/>Include subfolders</label>}
+          <Select searchable={false} aria-label="Sort tests" value={sort} onChange={e=>setSort(e.target.value)}>{sortOptions.map(([id,label])=><option key={id} value={id}>{label}</option>)}</Select>
+          <details className="admin-index-options" onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}>
+            <summary title="View and export options" aria-label="View and export options"><SlidersHorizontal size={16} aria-hidden="true"/></summary>
+            <div onClick={e=>{if((e.target as HTMLElement).closest('button'))e.currentTarget.parentElement?.removeAttribute('open');}}>
+              <button type="button" onClick={()=>setCompact(v=>!v)}>{compact?'Show passage titles':'Hide passage titles'}</button>
+              <button type="button" disabled={!filteredTests.length} onClick={exportCatalog}>Export filtered CSV</button>
+              <button type="button" onClick={onExportBank}>Export entire bank (JSON)</button>
+              <button type="button" onClick={onViewStudents}>View student attempts</button>
             </div>
-          )}
-          
+          </details>
+        </div>
+      </div>
+      <div className="admin-index-count"><span role="status">{filteredTests.length} {filteredTests.length===1?'test':'tests'}</span>{filterActive&&<button type="button" className="studio-quiet" onClick={clearFilters}>Reset filters</button>}</div>
+    </div> : <div className="admin-index-bulk" aria-label="Bulk actions">
+      <div className="admin-index-selection">
+        <strong role="status">{allSelected?'All '+selectedIds.length+' results selected':selectedIds.length+' selected'}</strong>
+        {!allSelected&&<button type="button" className="studio-quiet" disabled={busy} onClick={()=>setSelected(filteredTests.map(t=>t.id))}>Select all {filteredTests.length} results</button>}
+        <button type="button" className="studio-quiet" disabled={busy} onClick={()=>setSelected([])}>Clear selection</button>
+      </div>
+      <div className="admin-index-bulk-actions">
+        {tab!=='trash'&&<>
+          <FolderPicker folders={folders} value={collection} onChange={setCollection} label="Destination folder"/>
+          <button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onSetCollection(selectedIds,collection))}>Move to folder</button>
+          <button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onSetStatus(selectedIds,'published'))}>Publish</button>
+          <button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onSetStatus(selectedIds,'draft'))}>Make draft</button>
+        </>}
+        {tab==='trash'&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(async()=>{for(const id of selectedIds)await onRestoreTest(id)})}>Restore selected</button>}
+        {onExportSelected&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onExportSelected(selectedIds))}>Export selected</button>}
+        {tab==='trash'?<button type="button" className="studio-quiet studio-danger" disabled={busy||!onPermanentDelete} onClick={()=>setPurgeIds(selectedIds)}>Delete permanently</button>:<button type="button" className="studio-quiet studio-danger" disabled={busy} onClick={()=>setDeleteIds(selectedIds)}>Move to Trash</button>}
+      </div>
+    </div>}
           {filteredTests.length === 0 ? (
             <div className="studio-empty">
               {tab === "archive"
                 ? "No archived tests."
-                : 'No tests match this view. Reset filters, create a test or import files.'}
+                : filterActive?'No tests match the current filters.':'No tests in this view.'}
             </div>
           ) : (
             <div className="studio-table-wrap">
@@ -257,27 +217,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <thead>
                   <tr>
                     <th>
-                      <input
-                        type="checkbox"
-                        aria-label="Select all filtered tests (all pages)"
-                        checked={
-                          filteredTests.length > 0 &&
-                          visibleTests.every((t) => selected.includes(t.id))
-                        }
-                        onChange={(e) =>
-                          setSelected(
-                            e.target.checked
-                              ? [...new Set([...selected,...visibleTests.map(t=>t.id)])]
-                              : selected.filter(id=>!visibleTests.some(t=>t.id===id)),
-                          )
-                        }
-                      />
+                      <input type="checkbox" aria-label="Select all filtered tests (all pages)" title="Select all filtered tests (all pages)"
+                        ref={input=>{if(input)input.indeterminate=selectedIds.length>0&&!allSelected;}}
+                        checked={allSelected} onChange={e=>setSelected(e.target.checked?filteredTests.map(t=>t.id):[])}/>
                     </th>
-                    <th>Test title & folder</th>
-                    <th>Skill</th>
-                    <th>Parts / passages</th>
-                    <th>Status</th>
-                    <th>Actions</th>
+                    <th scope="col">Test</th>
+                    <th scope="col" className="admin-index-secondary-col">Skill</th>
+                    <th scope="col" className="admin-index-secondary-col">Content</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" className="admin-index-actions-col"><span className="admin-index-sr">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -297,18 +245,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           }
                         />
                       </td>
-                      <td>
+                      <td className="admin-index-title-cell">
                         {t.deletedAt?<strong>{t.title}</strong>:<a className="admin-test-link" href={'/admin/tests/'+encodeURIComponent(t.id)} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();onEditTest(t.id)}}}>{t.title}</a>}
                         {t.passageTitles?.length ? <ul className="admin-passage-list">{t.passageTitles.map((title,i)=><li key={i}>{title}</li>)}</ul>:null}
                         {catalogIssues(t).map(issue=><span className="admin-quality-tag" key={issue}>{issue}</span>)}
-                        <br />
-                        <span className="studio-small">
-                          {folderLocation(t.folderId,folders)||"Unfiled"}
-                        </span>
+                        <div className="admin-index-row-meta">{folderLocation(t.folderId,folders)||"Unfiled"}<span className="admin-index-mobile-meta"> · {t.skill==='reading'?'Reading':'Listening'} · {t.questions} Q</span></div>
                       </td>
-                      <td style={{ textTransform: "capitalize" }}>{t.skill}</td>
-                      <td>
-                        {t.passages} parts · {t.questions} Q
+                      <td className="admin-index-secondary-col admin-index-skill">{t.skill}</td>
+                      <td className="admin-index-secondary-col">
+                        {t.passages} {t.passages===1?'part':'parts'} · {t.questions} Q
                       </td>
                       <td>
                         <span
@@ -318,8 +263,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           {t.status}
                         </span>
                       </td>
-                      <td>
-                        <details className="admin-file-menu"><summary>Actions</summary><div>
+                      <td className="admin-index-actions-col">
+                        {selectedIds.length===0&&<details className="admin-file-menu admin-index-row-menu" name="admin-test-row-actions" onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}><summary aria-label={'Actions for '+t.title} title={'Actions for '+t.title}><Ellipsis size={18} aria-hidden="true"/></summary><div onClick={e=>{if((e.target as HTMLElement).closest('button'))e.currentTarget.parentElement?.removeAttribute('open');}}>
                           <button
                             className="studio-quiet"
                             disabled={Boolean(t.deletedAt) || busy}
@@ -356,14 +301,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           >
                             {t.status === "archived" ? "Restore" : "Archive"}
                           </button>
-                        </div></details>
+                        </div></details>}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </PaginatedTable>
             </div>
-          )}</div>;
+          )}</section>;
 
   return (
     <div className="admin-page" style={{ paddingBottom: "40px" }}>
@@ -387,23 +332,23 @@ export const AdminView: React.FC<AdminViewProps> = ({
           restore them from Trash.
         </ConfirmActionDialog>
       )}
-      <div className="studio-page-head">
+      <div className={"studio-page-head "+(showTools?"admin-index-page-head":"")}>
         <div>
-          <div className="studio-eyebrow">YOUR CONTENT WORKSPACE</div>
-          <h1 className="studio-heading">{{overview:"Overview",tests:"Tests",folders:"Folders",upload:"Upload & Import",reports:"Content reports",users:"Students",archive:"Archive",trash:"Trash"}[section]||"Admin Studio"}</h1>
+          <h1 className="studio-heading">{{overview:"Overview",tests:"Test library",folders:"Folders",upload:"Upload & Import",reports:"Content reports",users:"Students",archive:"Archive",trash:"Trash"}[section]||"Admin Studio"}</h1>
           <p className="studio-lead">
-            {{overview:"Your library, content and learner progress in one place.",tests:"Find, edit and publish tests, individually or in bulk.",folders:"Choose a source or book on the left. Rename or move any folder using its row actions. Reading and Listening live together.",upload:"Choose files or drag them here to preview. Nothing is imported until you confirm.",reports:"Review and resolve content issues reported by learners.",users:"Manage learner accounts and review their attempts.",archive:"Tests set aside for now. Restore them whenever you need.",trash:"Restore tests or permanently delete them to free storage."}[section]}
+            {{overview:"Your library, content and learner progress in one place.",tests:"",folders:"Choose a source or book on the left. Rename or move any folder using its row actions. Reading and Listening live together.",upload:"Choose files or drag them here to preview. Nothing is imported until you confirm.",reports:"Review and resolve content issues reported by learners.",users:"Manage learner accounts and review their attempts.",archive:"Tests set aside for now. Restore them whenever you need.",trash:"Restore tests or permanently delete them to free storage."}[section]}
           </p>
         </div>
 
-        <div className="studio-actions">
-          <button className="studio-primary" onClick={onNewTest}>
+        {(section==='overview'||section==='tests'||section==='upload')&&<div className="studio-actions">
+          {section!=='upload'&&<button className="studio-primary" onClick={onNewTest}>
             <Plus size={16}/> New test
-          </button>
-          <button className="studio-secondary" onClick={()=>onOpenUpload('reading')}>
+          </button>}
+          {section==='tests'&&<button className="studio-secondary" onClick={()=>go('/admin/upload')}><Upload size={16}/> Import</button>}
+          {section!=='tests'&&<><button className="studio-secondary" onClick={()=>onOpenUpload('reading')}>
             <Upload size={16}/> Upload Reading
-          </button><button className="studio-secondary" onClick={()=>onOpenUpload('listening')}><Upload size={16}/> Upload Listening</button>
-        </div>
+          </button><button className="studio-secondary" onClick={()=>onOpenUpload('listening')}><Upload size={16}/> Upload Listening</button></>}
+        </div>}
       </div>
 
       {section === "upload" && <><MediaStorageStatus/><div className="collection-view-tabs" aria-label="Upload skill">{(['reading','listening'] as const).map(skill=><button key={skill} aria-pressed={uploadSkill===skill} className={uploadSkill===skill?'active':''} onClick={()=>setUploadSkill(skill)}>Upload {skill==='reading'?'Reading':'Listening'}</button>)}</div><section
@@ -442,21 +387,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {section === "upload" && <section className="studio-panel"><h2>Before you import</h2><ol><li>Choose ZIP, HTML, JSON files or a folder.</li><li>Review tests, passages, questions and warnings.</li><li>Select tests, adjust names, destination and status.</li><li>Confirm to upload images and save tests.</li></ol><p>Tests are published by default. Choose Draft in the preview if you want to review them privately.</p></section>}
       {/* Test Bank & Archive Tab */}
       {(tab === "tests" || tab === "archive" || tab === "trash") && (
-        <div className="studio-panel">
-          <div className="studio-toolbar">
-            <div className="studio-search">
-              <input
-                placeholder="Search test title or collection source…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-
-            <button className="studio-secondary" onClick={onExportBank}>
-              Export Entire Bank (JSON)
-            </button>
-          </div>
-
+        <div className={"studio-panel "+(section!=='folders'?'admin-index-panel':'')}>
           {section === "folders" && <FolderManager tests={tests} folders={folders} value={collectionFilter} skill={skillFilter==='listening'?'listening':'reading'} onSkillChange={skill=>{setSkillFilter(skill);setCollectionFilter('');setSelected([]);}} onOpen={id=>{setCollectionFilter(id);setSelected([]);}} onChange={onFolderChange} onMoveTests={onSetCollection} onCopyTests={onCopyTests} selectedTests={selected} onClearTests={()=>setSelected([])} onDelete={onDeleteFolders|| (async()=>{throw new Error("Folder saving unavailable.");})}>{renderTestList()}</FolderManager>}
           {section!=="folders"&&renderTestList()}
           {section==="tests"&&<ReadingRepairPanel onApplied={onReadingRepairsApplied}/>}

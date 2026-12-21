@@ -1,0 +1,275 @@
+/* Administration only. Imported through admin-workspace.css. */
+.admin-shell:has(> .admin-sidebar-v2) {
+  --admin-text: #202630;
+  --admin-muted: #525c69;
+  --admin-border: #d9dfe7;
+  --admin-bg: #f6f7f9;
+  --admin-link: #184ea6;
+  --admin-focus: #2465c7;
+  --studio-ink: var(--admin-text);
+  --studio-muted: var(--admin-muted);
+  --studio-border: var(--admin-border);
+  --studio-purple: #204fa0;
+  background: var(--admin-bg);
+  grid-template-columns: 208px minmax(0, 1fr);
+}
+.admin-shell:has(> .admin-sidebar-v2) #studioContent {
+  padding: clamp(20px,3vw,42px) clamp(18px,3.1vw,48px) 56px;
+}
+.admin-shell .admin-sidebar.admin-sidebar-v2 {
+  background: #fff;
+  border-right: 1px solid #d9dfe7;
+  color: #303845;
+  padding: 18px 12px;
+}
+.admin-shell .admin-sidebar.admin-sidebar-v2 .admin-brand {
+  color: #253140;
+  padding: 0 10px 14px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.admin-shell .admin-sidebar.admin-sidebar-v2 .admin-brand strong {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: normal;
+}
+.admin-shell .admin-sidebar.admin-sidebar-v2 .admin-search-trigger {
+  border: 1px solid #d9dfe7;
+  background: #fff;
+  color: #465160;
+  border-radius: 5px;
+  min-height: 36px;
+  padding: 6px 8px;
+}
+.admin-shell .admin-sidebar.admin-sidebar-v2 .admin-search-trigger:hover {background:#f5f7fa}
+.admin-shell .admin-sidebar.admin-sidebar-v2 .admin-search-trigger kbd {color:#465160;border-color:#e1e6ed}
+.admin-shell .admin-sidebar.admin-sidebar-v2 nav section {margin:20px 0}
+.admin-shell .admin-sidebar.admin-sidebar-v2 nav h2 {
+  color: #505968;
+  padding-left: 8px;
+  letter-spacing: normal;
+  text-transform: none;
+  font-size: 11px;
+}
+.admin-shell .admin-sidebar.admin-sidebar-v2 nav a {
+  color:#303845;
+  padding:8px;
+  min-height:36px;
+  gap:9px;
+  margin:2px 0;
+  border-radius:5px;
+}
+.admin-shell .admin-sidebar.admin-sidebar-v2 nav a:hover {background:#edf2f8;color:#212a37}
+.admin-shell .admin-sidebar.admin-sidebar-v2 nav a[aria-current=page] {background:#e7effb;color:#1a4898}
+.admin-shell .admin-sidebar.admin-sidebar-v2 .admin-exit {border-color:#e1e6ed;color:#465160;padding:12px 8px}
+.admin-shell .studio-page-head.admin-index-page-head {
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.admin-shell .studio-page-head.admin-index-page-head .studio-heading {
+  font-size: clamp(22px,2.3vw,29px);
+  letter-spacing: -.55px;
+  line-height: 1.2;
+  margin: 0;
+}
+.admin-shell .studio-page-head.admin-index-page-head .studio-lead:empty {display:none}
+.admin-shell .studio-page-head.admin-index-page-head .studio-actions {display:flex;gap:8px;flex-shrink:0}
+.admin-shell .studio-page-head.admin-index-page-head :is(.studio-primary,.studio-secondary) {
+  border-radius: 5px; min-height:36px; padding:6px 10px; white-space:nowrap;
+}
+.admin-shell .studio-page-head.admin-index-page-head .studio-primary {background:#204fa0;border-color:#204fa0}
+.admin-shell .studio-page-head.admin-index-page-head .studio-primary:hover {background:#174182}
+.admin-shell .studio-page-head.admin-index-page-head .studio-secondary {color:#2f3948;border-color:#cdd5de}
+.admin-shell .studio-page-head.admin-index-page-head .studio-secondary:hover {background:#edf2f8;border-color:#aeb9c7}
+.admin-shell .studio-panel.admin-index-panel {
+  padding:0; border-radius:7px; border:1px solid #d9dfe7; box-shadow:none; background:#fff;
+}
+.admin-library-index {
+  --index-border: #dce2ea;
+  --index-text: #252c37;
+  --index-muted: #535e6d;
+  --index-link: #184ea6;
+  --index-soft: #f5f7fa;
+  --index-selected: #eaf2ff;
+  color: var(--index-text);
+  min-width:0;
+}
+.admin-library-index .folder-tests-heading {padding:12px;margin:0}
+.admin-library-index .admin-index-views {
+  display:flex; gap:14px; padding:0 14px; border-bottom:1px solid var(--index-border);
+}
+.admin-library-index .admin-index-views button {
+  color:var(--index-muted); background:none; border:0; border-bottom:2px solid transparent;
+  min-height:42px; padding:0 3px; font-size:13px; font-weight:600; white-space:nowrap;
+}
+.admin-library-index .admin-index-views button:hover {color:var(--index-link)}
+.admin-library-index .admin-index-views button[aria-pressed=true] {
+  color:var(--index-link); border-bottom-color:#2058b2;
+}
+.admin-library-index .admin-index-toolbar {
+  display:flex; gap:8px; align-items:flex-start; padding:12px 14px 2px; position:relative; z-index:3;
+}
+.admin-library-index .admin-index-search {
+  min-width:140px; flex:1; position:relative; color:var(--index-muted);
+}
+.admin-library-index .admin-index-search svg {position:absolute;left:9px;top:10px;pointer-events:none}
+.admin-shell .admin-library-index .admin-index-search input[type=search] {
+  display:block;width:100%; min-height:36px; border:1px solid var(--index-border); border-radius:5px;
+  padding:5px 8px 5px 30px; background:#fff; color:var(--index-text);
+}
+.admin-library-index .admin-index-search input::placeholder {color:var(--index-muted)}
+.admin-library-index .admin-index-filters {display:flex;align-items:start;gap:7px;min-width:0}
+.admin-library-index .admin-index-filters .custom-select {min-width:0;max-width:165px}
+.admin-library-index .admin-index-filters .select-trigger {
+  min-height:36px;padding:5px 8px;border-color:var(--index-border);border-radius:5px;
+  background:#fff;color:var(--index-text);font-size:12px;white-space:nowrap;
+}
+.admin-library-index .admin-index-filters .select-trigger span {overflow:hidden;text-overflow:ellipsis}
+.admin-library-index .admin-index-recursive {display:flex;align-items:center;gap:4px;min-height:36px}
+.admin-library-index .admin-index-options {position:relative}
+.admin-library-index .admin-index-options summary,
+.admin-shell .admin-library-index .admin-index-row-menu summary {
+  display:grid;place-items:center;list-style:none;color:#414e5d;background:#fff;
+  border:1px solid var(--index-border);border-radius:5px;width:36px;height:36px;padding:0;
+  cursor:pointer;box-sizing:border-box;
+}
+.admin-library-index summary::-webkit-details-marker {display:none}
+.admin-library-index .admin-index-options summary:hover,
+.admin-shell .admin-library-index .admin-index-row-menu summary:hover {background:#eef3f9}
+.admin-library-index .admin-index-options > div {
+  position:absolute;top:42px;right:0;min-width:192px;display:grid;z-index:4;
+  background:#fff;border:1px solid var(--index-border);border-radius:6px;padding:4px;
+  box-shadow:0 4px 14px #1d2b3e14;
+}
+.admin-library-index .admin-index-options button {
+  text-align:left;white-space:nowrap;padding:8px;border:0;background:#fff;color:var(--index-text);
+  border-radius:4px;font-size:12px;
+}
+.admin-library-index .admin-index-options button:hover {background:var(--index-soft)}
+.admin-library-index .admin-index-count {
+  padding:4px 14px;min-height:35px;display:flex;align-items:center;gap:12px;font-size:12px;color:var(--index-muted);
+}
+.admin-library-index .admin-index-count .studio-quiet {padding:3px;color:var(--index-link)}
+.admin-library-index .admin-index-bulk {
+  background:var(--index-selected);border-bottom:1px solid #cbdafa;padding:9px 14px;display:grid;gap:6px;
+}
+.admin-library-index .admin-index-selection,.admin-library-index .admin-index-bulk-actions {
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;
+}
+.admin-library-index .admin-index-selection strong {font-size:13px;margin-right:3px}
+.admin-library-index .admin-index-bulk-actions .studio-secondary {min-height:34px;padding:5px 8px;border-radius:5px;border-color:#c6d3e5}
+.admin-library-index .admin-index-bulk-actions .studio-danger {margin-left:auto}
+.admin-shell .admin-library-index .studio-table-wrap {border:0;border-radius:0;overflow:visible}
+.admin-shell .admin-library-index .admin-data-table {border:0;border-radius:0;margin:0}
+.admin-shell .admin-library-index .admin-table-scroll {max-height:none;overflow-x:auto}
+.admin-shell .admin-library-index .studio-table {
+  min-width:0; table-layout:fixed; border-top:1px solid var(--index-border); margin:0;
+}
+.admin-shell .admin-library-index .studio-table th {
+  background:var(--index-soft);color:var(--index-muted);font-size:12px;font-weight:600;
+  text-transform:none;letter-spacing:0;text-align:left;padding:8px 10px;border-bottom:1px solid var(--index-border);
+}
+.admin-shell .admin-library-index :is(th,td):first-child {width:42px;text-align:center}
+.admin-shell .admin-library-index :is(th,td):nth-child(3) {width:95px}
+.admin-shell .admin-library-index :is(th,td):nth-child(4) {width:105px}
+.admin-shell .admin-library-index :is(th,td):nth-child(5) {width:102px}
+.admin-shell .admin-library-index .studio-table :is(th,td).admin-index-actions-col {width:52px;padding:5px 8px 5px 2px}
+.admin-shell .admin-library-index .studio-table td {
+  color:var(--index-text); padding:8px 10px; font-size:12px; line-height:1.45;
+  border-bottom:1px solid var(--index-border);
+}
+.admin-shell .admin-library-index .studio-table:has(.admin-index-row-menu[open]) {table-layout:auto}
+.admin-shell .admin-library-index .studio-table .admin-index-row-menu[open] > div {
+  min-width:108px;background:#fff;max-width:155px;
+}
+.admin-shell .admin-library-index .admin-index-row-menu button {padding:6px 5px;line-height:1.25}
+.admin-shell .admin-library-index .studio-table tr:hover {background:#f7f9fc}
+.admin-shell .admin-library-index .studio-table tr:has(input:checked) {background:var(--index-selected)}
+.admin-shell .admin-library-index input[type=checkbox] {accent-color:#2058b2}
+.admin-library-index .admin-index-skill {text-transform:capitalize}
+.admin-library-index .admin-test-link {color:var(--index-link);font-size:13px;max-width:none;overflow-wrap:anywhere}
+.admin-library-index .admin-index-row-meta {color:var(--index-muted);overflow-wrap:anywhere}
+.admin-library-index .admin-status {font-size:11px;padding:3px 6px;border-radius:4px}
+.admin-library-index .admin-status.published {background:#e9f5ec;color:#215733}
+.admin-library-index .admin-status.draft {background:#f0f1f4;color:#414957}
+.admin-library-index .admin-index-mobile-meta {display:none}
+.admin-library-index .admin-index-sr {
+  width:1px;height:1px;position:absolute;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+.admin-shell .admin-library-index .admin-table-footer {padding:9px 13px;gap:6px;font-size:12px;color:var(--index-muted)}
+.admin-shell .admin-library-index .admin-table-footer :is(button,select) {
+  min-height:32px;border-color:var(--index-border);border-radius:5px;
+}
+.admin-shell .admin-library-index .admin-table-footer label {white-space:nowrap}
+.admin-shell .admin-library-index :is(a,button,summary):focus-visible,
+.admin-shell .admin-sidebar.admin-sidebar-v2 :is(a,button):focus-visible {outline:2px solid #2465c7;outline-offset:2px}
+@media (max-width: 980px) {
+  .admin-shell:has(> .admin-sidebar-v2) {grid-template-columns:175px minmax(0,1fr)}
+  .admin-library-index .admin-index-toolbar {flex-wrap:wrap}
+  .admin-library-index .admin-index-search {flex:1 1 100%}
+}
+@media (max-width: 760px) {
+  .admin-shell:has(> .admin-sidebar-v2) {display:block}
+  .admin-shell:has(> .admin-sidebar-v2) #studioContent {padding:16px 12px 34px}
+  .admin-shell .admin-sidebar.admin-sidebar-v2 {
+    padding:6px 12px; height:auto; position:static;
+    border:0; border-bottom:1px solid #d9dfe7;
+  }
+  .admin-shell .admin-sidebar.admin-sidebar-v2 .admin-brand {display:none}
+  .admin-shell .admin-sidebar.admin-sidebar-v2 .admin-nav-tools {flex-direction:row-reverse;align-items:center}
+  .admin-shell .admin-sidebar.admin-sidebar-v2 .admin-search-trigger {flex:1;min-height:36px}
+  .admin-shell .admin-sidebar.admin-sidebar-v2 .admin-mobile-toggle {
+    display:grid;place-items:center;min-height:36px;min-width:42px;background:#fff;color:#293545;
+    border:1px solid #d9dfe7;border-radius:5px;
+  }
+  .admin-shell .admin-sidebar.admin-sidebar-v2 nav {display:none}
+  .admin-shell .admin-sidebar.admin-sidebar-v2 nav.is-open {display:block}
+  .admin-shell .admin-sidebar.admin-sidebar-v2 .admin-exit {display:none}
+  .admin-shell .admin-library-index .studio-table :is(th,td).admin-index-secondary-col {display:none}
+  .admin-library-index .admin-index-mobile-meta {display:inline}
+  .admin-shell .admin-library-index .studio-table td {padding:7px 7px}
+  .admin-shell .admin-library-index :is(th,td):first-child {width:34px}
+  .admin-shell .admin-library-index :is(th,td):nth-child(5) {width:76px}
+  .admin-shell .admin-library-index .studio-table :is(th,td).admin-index-actions-col {width:43px}
+  .admin-shell .admin-library-index .admin-index-row-menu[open] div {min-width:90px}
+  .admin-library-index .admin-index-views {gap:9px;padding:0 10px}
+  .admin-library-index .admin-index-views button {font-size:12px;min-height:40px}
+  .admin-library-index .admin-index-toolbar {padding:9px 9px 2px}
+  .admin-library-index .admin-index-filters {width:100%;flex-wrap:wrap;gap:5px}
+  .admin-library-index .admin-index-filters .custom-select {flex:1 1 auto;max-width:115px}
+  .admin-library-index .admin-index-filters .select-trigger {padding:5px 6px;gap:4px;font-size:11px}
+  .admin-library-index .admin-index-count {padding:4px 9px}
+  .admin-library-index .admin-index-bulk {padding:8px 9px}
+  .admin-shell .admin-library-index .admin-table-footer {padding:8px 9px;gap:5px}
+  .admin-shell .admin-library-index .admin-table-footer>label {margin-left:auto;gap:4px;font-size:11px}
+  .admin-shell .admin-library-index .admin-table-footer>label select {width:50px;padding:4px 5px;font-size:12px}
+  .admin-shell .admin-library-index .admin-table-footer button {min-width:26px;font-size:20px;padding:0 3px}
+  .admin-shell .admin-library-index .admin-table-footer [aria-label="First page"],
+  .admin-shell .admin-library-index .admin-table-footer [aria-label="Last page"] {display:none}
+}
+/* The project shares a host bundle; these selectors match Admin markup only. */
+#studioHub .admin-portal-header {
+  height:54px;background:#fff;border-color:#d9dfe7;padding:0 clamp(12px,2vw,26px);
+}
+#studioHub .admin-portal-header .admin-portal-brand {
+  color:#293545;font-weight:600;font-size:15px;white-space:nowrap;
+}
+#studioHub .admin-portal-header .admin-portal-brand strong {color:#535e6d;letter-spacing:0;text-transform:none;font-size:11px}
+#studioHub .admin-portal-header .admin-student-site {color:#495667}
+.admin-shell .admin-library-index.folder-tests-content {border:0;padding:0}
+.admin-shell .admin-index-panel > details.studio-panel {
+  border-radius:0 0 6px 6px;margin:0;border:0;border-top:1px solid #d9dfe7;box-shadow:none;padding:11px 14px;
+}
+.admin-shell .admin-index-panel > details.studio-panel > summary {font-size:13px;cursor:pointer}
+@media (max-width:760px) {
+  #studioHub .admin-portal-header {height:46px;gap:9px}
+  #studioHub .admin-portal-header .admin-student-site {display:none}
+  .admin-shell:has(> .admin-sidebar-v2) #studioContent {padding-top:12px}
+  .admin-shell .admin-library-index .admin-index-row-menu summary {height:38px}
+}

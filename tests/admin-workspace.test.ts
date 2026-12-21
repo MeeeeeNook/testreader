@@ -78,3 +78,29 @@ test('library quick filters reset pagination and selecting a draft never display
  assert.ok([...document.querySelectorAll('tbody .admin-status')].every(n=>n.textContent==='draft'));
  }finally{await act(async()=>root.unmount())}
 });
+
+test('library bulk selection replaces filters and operates only on the filtered results across pages',async()=>{
+ const {window}=parseHTML('<html><body><div id="app"></div></body></html>');
+ Object.assign(globalThis,{window,document:window.document,Node:window.Node,IS_REACT_ACT_ENVIRONMENT:true});
+ const root=createRoot(document.getElementById('app')!);
+ const tests=Array.from({length:22},(_,i)=>({...meta,id:String(i),title:'Unambiguous test '+i,status:i<12?'draft' as const:'published' as const}));
+ const published:string[][]=[];
+ const click=async(el:Element|null|undefined)=>{assert.ok(el);await act(async()=>el.dispatchEvent(new window.Event('click',{bubbles:true})))};
+ const button=(text:string)=>[...document.querySelectorAll('button')].find(x=>x.textContent===text);
+ try{
+  await act(async()=>root.render(React.createElement(AdminView,{...props,tests,onSetStatus:async ids=>{published.push(ids)}})));
+  await click(button('Drafts'));
+  assert.equal(document.querySelectorAll('tbody tr').length,10);
+  assert.ok(document.querySelector('[aria-label="Search tests"]'));
+  const row=document.querySelector<HTMLInputElement>('tbody input[type=checkbox]')!;
+  await act(async()=>{row.checked=true;row.dispatchEvent(new window.Event('click',{bubbles:true}));});
+  assert.equal(document.querySelector('[aria-label="Search tests"]'),null);
+  assert.equal(document.querySelector('.admin-index-selection strong')?.textContent,'1 selected');
+  await click(button('Select all 12 results'));
+  assert.equal(document.querySelector('.admin-index-selection strong')?.textContent,'All 12 results selected');
+  await click(button('Publish'));
+  assert.equal(published.length,1);
+  assert.deepEqual([...published[0]].sort(),tests.filter(t=>t.status==='draft').map(t=>t.id).sort());
+  assert.ok(document.querySelector('[aria-label="Search tests"]'));
+ }finally{await act(async()=>root.unmount())}
+});
