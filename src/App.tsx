@@ -57,6 +57,7 @@ import { SettingsView } from "./components/SettingsView";
 const AdminView = React.lazy(() =>
   import("./components/AdminView").then((m) => ({ default: m.AdminView })),
 );
+const AdminContentSearchView = React.lazy(()=>import("./components/AdminContentSearchView"));
 const TestEditorView = React.lazy(() =>
   loadWithRecovery(()=>import("./components/TestEditorView"),"test-editor").then((m) => ({
     default: m.TestEditorView,
@@ -1190,7 +1191,10 @@ export default function App() {
             )}
             {route === "admin" && page.section === "website-ui" && userRole === "admin" && <WebsiteUISettings settings={websiteUI} folders={folders} tests={tests} onFolders={saveFolders} onSave={async value=>{const saved=await requestJson("/api/admin/website-ui",value,()=>auth.currentUser);setWebsiteUI(normalizeWebsiteUI(saved));}}/>}
             {route === "admin" && page.section === "teachers" && userRole === "admin" && <TeacherAccounts/>}
-            {route === "admin" && !["website-ui","teachers"].includes(page.section||"") && userRole === "admin" && (
+            {route === "admin" && page.section === "search" && userRole === "admin" && (
+              <AdminContentSearchView tests={tests} catalogReady={catalogLoaded} catalogIssue={catalogError||undefined} onNavigate={navigate}/>
+            )}
+            {route === "admin" && !["website-ui","teachers","search"].includes(page.section||"") && userRole === "admin" && (
               <AdminView
                 key={location}
                 section={page.section || "overview"}
@@ -1266,6 +1270,7 @@ export default function App() {
                 <EditorErrorBoundary testId={editingTest.id} title={editingTest.title} onBack={()=>navigate("/admin/tests")}><TestEditorView
                   folders={folders}
                   test={editingTest}
+                  initialSectionId={new URL(location,"https://studio.local").searchParams.get("part")||undefined}
                   onSave={async (savedTest, status) => {
                     await handleSaveTest(savedTest, status);
                     setRoute("admin");

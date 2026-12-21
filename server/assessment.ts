@@ -1,4 +1,5 @@
 import { scoreTest, estimatedBand, type QuestionKey, type ScoringPart } from '../src/services/scoring.ts';
+import { textAnswerFormat } from "../src/services/structuredAnswers.ts";
 
 export interface AssessmentStore {
   test: (id: string) => Promise<any>;
@@ -52,7 +53,7 @@ export async function loadAssessment(store: AssessmentStore, request: any, admin
       seenSections.add(identity);
       if(skill==='listening')transcripts[custom?'p'+parts.length:section.id]=data.keyData.transcripts?.[section.id]??section.passageHtml??'';
       const questions = section.questions || [];
-      const slots = Object.values(section.slots || {}) as { numbers: number[]; type: string }[];
+      const slots = Object.values(section.slots || {}) as { id?: string; numbers: number[]; type: string; label?: string }[];
       if (questions.some((q: any) => !q.missing && !slots.some(s => s.numbers.includes(q.number)))) {
         throw new AssessmentError(409, 'This test has broken answer controls. Re-upload the original ZIP or HTML file to repair it.');
       }
@@ -68,7 +69,14 @@ export async function loadAssessment(store: AssessmentStore, request: any, admin
       }
       const groups = slots.filter(s => s.type === 'multi').map(s => s.numbers.map(n => mapping.get(n)!));
       if (groups.some(g => g.some(n => n === undefined))) throw new AssessmentError(409, 'A multiple-choice group is incomplete.');
-      parts.push({ numbers: [...mapping.values()], keys, missing: [...mapping.values()].filter(n => keys[n].missing), multiGroups: groups });
+      const structuredFormats = new Map<number, 'structured' | 'clock'>();
+      if (skill === 'reading' || skill === 'listening') for (const slot of slots) {
+        if (slot.type === 'text' && slot.numbers.length === 1) {
+          const n = mapping.get(slot.numbers[0]);
+          if (n !== undefined) structuredFormats.set(n, textAnswerFormat(slot, section.questionHtml));
+        }
+      }
+      parts.push({ structuredFormats, numbers: [...mapping.values()], keys, missing: [...mapping.values()].filter(n => keys[n].missing), multiGroups: groups });
     }
   }
   if (!parts.some(p => p.numbers.length)) throw new AssessmentError(409, 'This test has no questions.');

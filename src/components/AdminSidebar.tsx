@@ -4,7 +4,7 @@ import {Modal} from './Modal';
 import {adminSearch} from '../services/adminTools';
 import {STUDENT_ORIGIN} from '../services/siteOrigins';
 import type {TestMeta,UserProfile} from '../types';
-const groups: {label:string;items:[string,string,typeof Files][]}[]=[{label:'Workspace',items:[['/admin','Overview',LayoutDashboard],['/admin/tests','Test library',Files],['/admin/folders','Folders',Folder],['/admin/upload','Import tests',Upload]]},{label:'People & content',items:[['/admin/students','Students',Users],['/admin/teachers','Teachers',GraduationCap],['/admin/reports','Content reports',Flag],['/admin/website-ui','Website design',Palette]]},{label:'Storage',items:[['/admin/archive','Archive',Archive],['/admin/trash','Trash',Trash2]]}];
+const groups: {label:string;items:[string,string,typeof Files][]}[]=[{label:'Workspace',items:[['/admin','Overview',LayoutDashboard],['/admin/tests','Test library',Files],['/admin/search','Search test content',Search],['/admin/folders','Folders',Folder],['/admin/upload','Import tests',Upload]]},{label:'People & content',items:[['/admin/students','Students',Users],['/admin/teachers','Teachers',GraduationCap],['/admin/reports','Content reports',Flag],['/admin/website-ui','Website design',Palette]]},{label:'Storage',items:[['/admin/archive','Archive',Archive],['/admin/trash','Trash',Trash2]]}];
 export function AdminSidebar({location,onNavigate,tests=[],learners=[],reportCount=0}:{location:string;onNavigate:(path:string)=>void;tests?:TestMeta[];learners?:UserProfile[];reportCount?:number}){
  const path=location.split('?')[0].replace(/\/$/,'');
  const [open,setOpen]=useState(false),[searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState('');

@@ -1,3 +1,4 @@
+import {initialEditorPartIndex} from '../services/adminContentSearch';
 import {TestCoverUpload} from './TestCoverUpload';
 import {ListeningMediaEditor} from './ListeningMediaEditor';
 import {audioMime} from '../services/listening';
@@ -16,6 +17,7 @@ import { firestoreAdapter } from '../services/firestoreAdapter';
 
 interface TestEditorViewProps {
   test: EditableTest;
+  initialSectionId?: string;
   folders?: LibraryFolder[];
   onSave: (test: EditableTest, status: 'published' | 'draft') => Promise<void>;
   onPreview: (test: EditableTest) => void;
@@ -25,6 +27,7 @@ interface TestEditorViewProps {
 
 export const TestEditorView: React.FC<TestEditorViewProps> = ({
   test: initialTest,
+  initialSectionId,
   folders=[],
   onSave,
   onPreview,
@@ -32,7 +35,7 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
   onNotify,
 }) => {
   const [test, setTest] = useState<EditableTest>(JSON.parse(JSON.stringify(initialTest)));
-  const [currentPartIndex, setCurrentPartIndex] = useState(0);
+  const [currentPartIndex, setCurrentPartIndex] = useState(()=>initialEditorPartIndex(initialTest.parts,initialSectionId));
   const [showAddQuestionModal, setShowAddQuestionModal] = useState(false);
   const [newQuestionType, setNewQuestionType] = useState<'text' | 'select' | 'radio' | 'multi'>('text');
   const [newQuestionLabel, setNewQuestionLabel] = useState('');

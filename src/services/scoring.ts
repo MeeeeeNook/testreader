@@ -1,7 +1,9 @@
 /**
  * Deterministic IELTS Practice & Exam Marking Engine.
- * Only exact variants present in the source key count (case/whitespace insensitive).
+ * Exact source variants are preferred; Reading and Listening text slots support limited format equivalence.
  */
+
+import { structuredAnswerMatches } from "./structuredAnswers";
 
 export interface QuestionKey {
   missing?: boolean;
@@ -42,7 +44,7 @@ export function normalizeAnswer(value: unknown): string {
     .toLowerCase();
 }
 
-export function answerMatches(response: string, key: QuestionKey): boolean {
+export function answerMatches(response: string, key: QuestionKey, format?: 'structured' | 'clock'): boolean {
   const value = normalizeAnswer(response);
   if (!value) return false;
   return String(key.answer || '')
@@ -53,7 +55,7 @@ export function answerMatches(response: string, key: QuestionKey): boolean {
         const letter = /^([a-z]|[ivxlcdm]+)(?:\s*[.\-—–•·]\s*|\s+|$)/i.exec(answer);
         if (letter && value === letter[1].toLowerCase()) return true;
       }
-      return value === answer;
+      return value === answer || (format !== undefined && structuredAnswerMatches(value, answer, format === 'clock'));
     });
 }
 
@@ -62,6 +64,7 @@ export interface ScoringPart {
   keys: Map<number, QuestionKey> | Record<number, QuestionKey>;
   missing?: Set<number> | number[];
   multiGroups?: number[][];
+  structuredFormats?: ReadonlyMap<number, 'structured' | 'clock'>;
 }
 
 export function scoreTest(
@@ -85,7 +88,7 @@ export function scoreTest(
           ? 'ungraded'
           : !normalizeAnswer(response)
           ? 'blank'
-          : answerMatches(response, key)
+          : answerMatches(response, key, part.structuredFormats?.get(n))
           ? 'correct'
           : 'incorrect';
 

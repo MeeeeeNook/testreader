@@ -1,0 +1,9 @@
+# Search test content (Admin owner only)
+
+Open **Search test content** in the Admin sidebar. Choose Reading (default), Listening, or All tests. Enter a phrase and press **Search** or Enter. Typing, selecting a skill and opening the page do not start a content scan. This is separate from the quick-find menu, which only searches the already-loaded record names.
+
+The search checks every eligible test in the loaded Admin catalog, including drafts, Archive and Trash. It checks the test and passage titles, visible passage and question text, and visible labels/choices. Text matching ignores case and treats runs of spaces/line breaks like a single space; the phrase otherwise matches literally. It does not read answer keys, explanations, embedded media, student/teacher records or Listening transcripts. Listening transcripts are stored with protected keys, not the searchable section content.
+
+Scans run at most four tests concurrently. The result lists the matches by test, with relevant snippets and direct editor links to the matching passage/part. Trash matches are identified but not linked to an editable view until restored. Pages show 15 matched tests each; all matched tests and their coverage report remain available. Cancel stops scheduling new reads; the current Firebase reads must settle before another scan. Canceled, inaccessible and incomplete content is reported separately, and matches found within available sections are preserved.
+
+The page only reads existing test/section records. Plain test text from successfully checked sections may be reused for five minutes in this open page, keyed by the loaded test revision and never persisted to browser storage. Check **Re-read recently checked tests** before submitting to bypass this cache. If the catalog is stale or failed to load, refresh the Admin page and submit again. Scope and query are not sent to a server search endpoint: scanning and snippet creation occur in the owner’s browser.
