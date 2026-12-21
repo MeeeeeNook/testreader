@@ -118,7 +118,7 @@
 .student-surface .home-category.mix .home-category-icon{background:#ecebf8;color:#5b52a0}
 .student-surface .home-category .category-copy{display:flex!important;flex-direction:column;gap:3px;flex:1;min-width:0;padding:0!important}
 .student-surface .home-category .category-copy strong{font:650 16px/1.3 var(--sans)}
-.student-surface .home-category .category-copy small{font:400 13.5px/1.4 var(--sans);color:var(--sv-muted)}
+.student-surface .home-category .category-copy small{font:400 13.5px/1.4 var(--sans)!important;letter-spacing:0!important;text-transform:none!important;color:var(--sv-muted)}
 .student-surface .home-category-go{flex:0 0 auto;color:var(--sv-faint)}
 .student-surface .student-welcome,.student-surface .student-next-session,.student-surface .home-recent-history{border-radius:var(--sv-radius)!important}
 .student-surface .student-welcome h2,.student-surface .student-next-session h2{font:700 22px/1.3 var(--sans)!important}
