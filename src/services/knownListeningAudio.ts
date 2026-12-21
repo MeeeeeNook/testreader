@@ -1,0 +1,75 @@
+import type {EditablePart,EditableTest} from '../types';
+
+const media='https://pub-1a6e1069d8aa4ec9a74f261b176b5489.r2.dev/audio/';
+type KnownAudio={digest:string;sections:readonly string[]};
+const cases:Readonly<Record<string,KnownAudio>>={
+ 'test_f870738c-722c-4af9-b0fb-7184b894bd4d':{digest:'3c83c31767cf4feed5481b2e5daa463bc5c548b566733eee2ea61b5609dea29b',sections:['p1','p2','p3']},
+ 'test_6e1086eb-267d-46dd-ae1e-484f1f1c1b35':{digest:'1094b575b6e08ae721018a12dc1d340a5c0faca8225c97438fb6b4febca4966b',sections:['p1','p2','p3']},
+ 'test_99c33455-e08d-4fcc-850a-8ee85057a25b':{digest:'f98c81b1b87a07cec4641441e5d870e28e8c72a778c9119f680f7abe473e803c',sections:['p1','p2','p3']},
+ 'test_ab94ffc4-46b9-4475-b911-e1f7d58efdb1':{digest:'037255073db9587bf55b5e1795c025a6f6d9ad4e1ae8901bf663772624ff6f13',sections:['p1','p2','p3']},
+ 'test_d2e72025-b3d5-4900-bee8-e8b483262572':{digest:'44c6059dde98e398bb63b4780d59ec02e1c73f9c9630bcd360b91588cc16f004',sections:['p1']},
+};
+type Scope=Pick<EditableTest,'id'|'skill'|'parts'|'sourceTestId'|'sectionIds'|'sourceSections'>;
+export type KnownListeningBlock={part:EditablePart;position:number;sourceTestId:string;sourceSectionId:string};
+export function knownListeningPlayback(test:Scope):{parts:EditablePart[];blocked:KnownListeningBlock[]}{
+ if(test.skill!=='listening')return {parts:test.parts,blocked:[]};
+ const blocked:KnownListeningBlock[]=[],parts:EditablePart[]=[];
+ for(const [i,part] of test.parts.entries()){
+  const source=test.sourceSections?.[i];
+  const sourceTestId=source?.testId||test.sourceTestId||test.id;
+  const sourceSectionId=source?.sectionId||test.sectionIds?.[i]||part.id;
+  const rule=Object.hasOwn(cases,sourceTestId)?cases[sourceTestId]:undefined;
+  // A new recording releases the warning. Renaming or setting time bounds on
+  // the exact known wrong file cannot turn it into a different part recording.
+  if(rule?.sections.includes(sourceSectionId)&&part.audio===media+rule.digest+'.mp3'){
+   const original=/^p([0-3])$/.exec(sourceSectionId);
+   blocked.push({part,sourceTestId,sourceSectionId,position:part.position||(original?Number(original[1])+1:i+1)});
+  }else parts.push(part);
+ }
+ return {parts:blocked.length?parts:test.parts,blocked};
+}
+type PlaybackPart=EditablePart&{knownWrongListeningPart?:number;knownWrongListeningTestId?:string};
+/** Presentation-only clone, never passed to owner saves or assessment keys. */
+export function prepareKnownListeningAudio<T extends Scope>(test:T):T{
+ if(test.skill!=='listening')return test;
+ const affected=new Map(knownListeningPlayback(test).blocked.map(issue=>[issue.part.id,issue]));
+ let changed=false;
+ const parts=test.parts.map((part,i):PlaybackPart=>{
+  const issue=affected.get(part.id);
+  if(issue){changed=true;return {...part,audio:'',knownWrongListeningPart:issue.position,knownWrongListeningTestId:issue.sourceTestId};}
+  const source=test.sourceSections?.[i];
+  const id=source?.testId||test.sourceTestId||test.id;
+  const section=source?.sectionId||test.sectionIds?.[i]||part.id;
+  const rule=Object.hasOwn(cases,id)?cases[id]:undefined;
+  if(rule&&section==='p0'&&part.audio===media+rule.digest+'.mp3'&&part.audioUnboundedShared){
+   changed=true;return {...part,audioUnboundedShared:false};
+  }
+  return part;
+ });
+ return changed?{...test,parts}:test;
+}
+export function playableKnownListeningParts(parts:EditablePart[]|undefined){
+ const warning=(parts as PlaybackPart[]|undefined)?.filter(part=>part.knownWrongListeningPart&&!part.audio).map(part=>({position:part.knownWrongListeningPart!,sourceTestId:part.knownWrongListeningTestId}))||[];
+ return {parts:warning.length?parts?.filter(part=>!((part as PlaybackPart).knownWrongListeningPart&&!part.audio)):parts,warning};
+}
+export function knownListeningNotice(blocked:ReadonlyArray<{position:number}>){
+ const nums=[...new Set(blocked.map(b=>b.position))].sort((a,b)=>a-b);
+ if(!nums.length)return '';
+ const format=nums.length===1?'Part '+nums[0]:'Parts '+nums.slice(0,-1).join(', ')+' and '+nums.at(-1);
+ return 'The correct recording for '+format+' is unavailable. Its audio will not be played.';
+}
+export function knownListeningExamNotice(blocked:KnownListeningBlock[]){
+ return knownListeningNotice(blocked)+' Choose a part with working audio, or use Practice mode to review the questions.';
+}
+
+const cambridge17Fallbacks=new Map([
+ ['test_f870738c-722c-4af9-b0fb-7184b894bd4d',1],
+ ['test_6e1086eb-267d-46dd-ae1e-484f1f1c1b35',2],
+ ['test_99c33455-e08d-4fcc-850a-8ee85057a25b',3],
+ ['test_ab94ffc4-46b9-4475-b911-e1f7d58efdb1',4],
+]);
+export function knownListeningFallbackLinks(blocked:ReadonlyArray<{sourceTestId?:string}>){
+ const numbers=new Set<number>();
+ for(const b of blocked){const number=cambridge17Fallbacks.get(b.sourceTestId||'');if(number)numbers.add(number);}
+ return [...numbers].sort().map(number=>({number,url:'https://engnovate.com/ielts-listening-tests/cambridge-ielts-17-academic-listening-test-'+number+'/'}));
+}

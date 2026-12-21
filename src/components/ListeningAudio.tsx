@@ -1,3 +1,5 @@
+import {KnownListeningFallback} from './KnownListeningFallback';
+import {knownListeningNotice,playableKnownListeningParts} from '../services/knownListeningAudio';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Play,Pause,RotateCcw,ChevronLeft,ChevronRight} from 'lucide-react';
 import type {EditablePart} from '../types';
@@ -7,14 +9,15 @@ export const playbackSpeeds=[.8,.85,.9,.95,1,1.05,1.1,1.15,1.2,1.25];
 export const audioTime=(s:number)=>Math.floor(Math.max(0,s)/60)+':'+String(Math.floor(Math.max(0,s)%60)).padStart(2,'0');
 const emptySources:Record<string,string>={};
 export function ListeningAudio({parts,src,exam,stopSignal=0,disabled=false,sources=emptySources,volume=.8,speedIndex,onSpeedChange,bufferedOnly=false}:{parts?:EditablePart[];src?:string;exam:boolean;stopSignal?:number;disabled?:boolean;sources?:Record<string,string>;volume?:number;speedIndex?:number;onSpeedChange?:(index:number)=>void;bufferedOnly?:boolean}){
- const tracks=useMemo(()=>listeningTracks(parts||[{id:'audio',title:'Recording',audio:src,passageHtml:'',questionHtml:'',slots:{},questions:[]}]),[parts,src]);
+ const playback=useMemo(()=>playableKnownListeningParts(parts),[parts]);
+ const tracks=useMemo(()=>listeningTracks(playback.parts||[{id:'audio',title:'Recording',audio:src,passageHtml:'',questionHtml:'',slots:{},questions:[]}]),[playback.parts,src]);
  const audio=useRef<HTMLAudioElement>(null),resume=useRef(false),pendingSeek=useRef<number|null>(null),advancing=useRef(false),generation=useRef(0);
  const loadedIndex=useRef<number|null>(null),loadedSource=useRef<string|undefined>(undefined),pendingIndex=useRef<number|null>(null),manualEnd=useRef(false);
  const gesture=useRef<{direction:number;scope:number;origin:number;at:number;finished:boolean}|null>(null);
  const pointer=useRef<string>('');
  const [index,setIndex]=useState(0),[playing,setPlaying]=useState(false),[started,setStarted]=useState(false),[complete,setComplete]=useState(false),[error,setError]=useState(''),[current,setCurrent]=useState(0),[durations,setDurations]=useState<Record<string,number>>({}),[speed,setSpeed]=useState(4);
  const track=tracks[index],rate=playbackSpeeds[speedIndex??speed];
- const jumpParts=useMemo(()=>parts?listeningPartJumps(parts,tracks):[],[parts,tracks]);
+ const jumpParts=useMemo(()=>playback.parts?listeningPartJumps(playback.parts,tracks):[],[playback.parts,tracks]);
  const lengths=tracks.map(t=>listeningClipEnd(t,durations[t.src])-t.start);
  const whole=wholeListeningTimeline(lengths,new Set(parts?jumpParts.filter(p=>p.available).map(p=>p.trackIndex):[0]));
  const length=lengths[index]||0,offset=whole?lengths.slice(0,index).reduce((a,b)=>a+b,0):0;
@@ -132,8 +135,10 @@ export function ListeningAudio({parts,src,exam,stopSignal=0,disabled=false,sourc
   if((manualEnd.current||complete)&&audio.current&&track&&!exam){manualEnd.current=false;audio.current.currentTime=track.start;setCurrent(track.start)}
   void play();
  };
- if(!track?.src)return <p role="alert">No recording is assigned to {track?.label||'this test'}. Please report this test.</p>;
- return <section className={`listening-player compact-audio${parts?' learner-listening-audio':''}`} aria-label="Listening audio player" onKeyDownCapture={keyboardSeek}>
+ const blocked=playback.warning.length>0;
+ const warning=blocked?<div className="studio-callout"><p role="status">{knownListeningNotice(playback.warning)} You can still review the questions{playback.parts?.length?' and play the other parts':''}.</p><KnownListeningFallback blocked={playback.warning}/></div>:null;
+ if(!track?.src)return warning||<p role="alert">No recording is assigned to {track?.label||'this test'}. Please report this test.</p>;
+ return <>{warning}<section className={`listening-player compact-audio${parts?' learner-listening-audio':''}`} aria-label="Listening audio player" onKeyDownCapture={keyboardSeek}>
   <audio ref={audio} crossOrigin="anonymous" src={source(track.src)} preload="auto" playsInline
    onLoadedMetadata={()=>{const el=audio.current;if(!el)return;if(Number.isFinite(el.duration))setDurations(d=>({...d,[track.src]:el.duration}));el.playbackRate=rate;applyVolume();loadedIndex.current=index;loadedSource.current=source(track.src);pendingIndex.current=null;const duration=Number.isFinite(el.duration)?el.duration:undefined;el.currentTime=listeningSeekTime(track,duration,pendingSeek.current??track.start);pendingSeek.current=null;setCurrent(el.currentTime)}}
    onCanPlay={()=>{if(resume.current&&!disabled){resume.current=false;void play()}}}
@@ -158,5 +163,5 @@ export function ListeningAudio({parts,src,exam,stopSignal=0,disabled=false,sourc
    {partTimingUnverified&&!exam&&<small>Parts without separate recordings or verified start times can’t be selected.</small>}
   </div>}
   {error&&<p className="audio-error" role="alert">{error}<button onClick={()=>{audio.current?.load();void play()}}>Retry</button></p>}
- </section>;
+ </section></>;
 }

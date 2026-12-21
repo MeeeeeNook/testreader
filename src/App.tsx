@@ -1,3 +1,4 @@
+import {knownListeningExamNotice,knownListeningPlayback,prepareKnownListeningAudio} from './services/knownListeningAudio';
 import {listeningMiniClip} from "./services/listeningTimeline";
 import {createTestLaunch} from './services/sessionLaunch';
 import {testIntroductionPath} from './services/testUrls.js';
@@ -414,7 +415,7 @@ export default function App() {
           const chosen=section?{...full,sourceTestId:full.id,sectionIds:[section.id],parts:[full.skill==='listening'?listeningMiniClip(section,full.parts):section],duration:full.skill==='listening'?10:full.duration,title:section.title}:full;
           const params=new URL(location,'https://studio.local').searchParams;
           if(!params.has('attempt')&&!page.solution){navigate(setupLink(full.id,section?.id),true);return;}
-          const settings=directSession(params,chosen);setActiveTest(chosen);setActiveDirectSlug(page.slug);setActiveMode(settings.mode);setActiveDuration(settings.minutes);setActivePreview(false);
+          const settings=directSession(params,chosen);setActiveTest(prepareKnownListeningAudio(chosen));setActiveDirectSlug(page.slug);setActiveMode(settings.mode);setActiveDuration(settings.minutes);setActivePreview(false);
           const attempt=params.get("attempt");setSessionId("direct:"+target.test.id+":"+(target.section?.id||"all")+(attempt&&/^[\w-]{1,128}$/.test(attempt)?":"+attempt:""));
         } else if (page.name === "test" && page.id) {
           setPageLoading(true);
@@ -451,7 +452,9 @@ export default function App() {
             throw new Error(
               "This session is unavailable on this device. Open the test from your library to start again.",
             );
-          setActiveTest(launch.test);
+          const blocked=knownListeningPlayback(launch.test).blocked;
+          if(launch.mode==='exam'&&blocked.length)throw new Error(knownListeningExamNotice(blocked));
+          setActiveTest(prepareKnownListeningAudio(launch.test));
           setActiveMode(launch.mode);
           setActiveDuration(launch.minutes);
           setActivePreview(false);
@@ -608,6 +611,10 @@ export default function App() {
     durationMinutes: number,
     preview = false,
   ) => {
+    if(!preview&&modeToUse==='exam'){
+      const blocked=knownListeningPlayback(testToStart).blocked;
+      if(blocked.length){notify(knownListeningExamNotice(blocked));return;}
+    }
     const launchId = createId();
     const launch = createTestLaunch(testToStart, modeToUse, durationMinutes, launchId);
     const safe = launch.snapshot.test;
@@ -630,7 +637,7 @@ export default function App() {
       return;
     setSessionId(launchId);
     setActivePreview(preview);
-    setActiveTest(preview ? testToStart : safe);
+    setActiveTest(preview ? testToStart : prepareKnownListeningAudio(safe));
     setActiveMode(modeToUse);
     setActiveDuration(durationMinutes);
   };

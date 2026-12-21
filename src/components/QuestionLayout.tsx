@@ -1,3 +1,5 @@
+import {containReadingQuestionTables} from './ReadingQuestionTables';
+import {enhanceListeningQuestionLayout,ListeningDiagramDialog,type ListeningImage} from './ListeningQuestionMedia';
 import {Select} from "./Select";
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -48,16 +50,39 @@ export function AnswerControl({ slot, part, responses, showAnswers, disabled, on
 }
 
 // React owns the controls; source HTML supplies only sanitized layout placeholders.
-export function QuestionLayout({ html, renderSlot }: { html: string; renderSlot: (id: string) => React.ReactNode }) {
+export function QuestionLayout({ html, renderSlot, listeningMedia=false,readingTables=false }: { html: string; renderSlot: (id: string) => React.ReactNode;listeningMedia?:boolean;readingTables?:boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const safeHtml = useMemo(() => collapseBlankParagraphs(cleanLayout(html)), [html]);
+  const sourceMarkup=useMemo(()=>({__html:safeHtml}),[safeHtml]);
+  const [enlarged,setEnlarged]=useState<ListeningImage|null>(null);
   const [targets, setTargets] = useState<{ id: string; element: HTMLElement }[]>([]);
   useLayoutEffect(() => {
-    const placeholders = root.current?.querySelectorAll<HTMLElement>('[data-slot]');
+    const element=root.current;
+    const pane=element?.closest('.questions-pane');
+    const workspace=pane?.closest('.app');
+    const loc=element?.ownerDocument.defaultView?.location;
+    const adminPreview=loc?.hostname==='admin.ielts.vungocmanhcuong.id.vn'||/^\/admin(?:\/|$)/.test(loc?.pathname||'');
+    const inLearnerQuestions=!!workspace&&!adminPreview;
+    const audioMode=listeningMedia||(inLearnerQuestions&&workspace!.classList.contains('listening-workspace'));
+    const textMode=readingTables||(inLearnerQuestions&&!workspace!.classList.contains('listening-workspace'));
+    element?.classList.toggle('listening-question-media',!!audioMode);
+    if(audioMode&&element)enhanceListeningQuestionLayout(element);
+    if(textMode&&element)containReadingQuestionTables(element);
+    setEnlarged(null);
+    const placeholders = element?.querySelectorAll<HTMLElement>('[data-slot]');
     setTargets(Array.from<HTMLElement>(placeholders || [])
       .map(element => ({ id: element.dataset.slot!, element })));
-  }, [safeHtml]);
-  return <><div ref={root} dangerouslySetInnerHTML={{ __html: safeHtml }} />
+  }, [safeHtml,listeningMedia,readingTables]);
+  return <><div ref={root} dangerouslySetInnerHTML={sourceMarkup} onClick={event=>{
+    if(!event.currentTarget.classList.contains('listening-question-media'))return;
+    const trigger=(event.target as Element)?.closest?.<HTMLButtonElement>('button[data-diagram-trigger]');
+    if(!trigger||!event.currentTarget.contains(trigger))return;
+    const image=trigger.querySelector('img'),src=image?.getAttribute('src');
+    if(!src||!image)return;
+    trigger.focus({preventScroll:true});
+    setEnlarged({src,alt:image.alt||'Question image'});
+  }}/>
+    {enlarged&&createPortal(<ListeningDiagramDialog image={enlarged} onClose={()=>setEnlarged(null)}/>,document.body)}
     {targets.map(({ id, element }, i) => createPortal(renderSlot(id), element, `${id}-${i}`))}</>;
 }
 

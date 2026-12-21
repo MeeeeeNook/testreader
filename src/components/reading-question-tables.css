@@ -1,0 +1,13 @@
+.questions-content .reading-question-table-scroll,
+.full-exam-review .reading-question-table-scroll{
+ display:block;
+ max-inline-size:100%;
+ min-inline-size:0;
+ overflow-x:auto;
+ overscroll-behavior-inline:contain;
+ scrollbar-width:auto;
+}
+.reading-question-table-scroll:focus-visible {
+ outline:2px solid #2f784f;
+ outline-offset:2px;
+}

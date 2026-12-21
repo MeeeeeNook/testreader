@@ -33,3 +33,7 @@ import './student-revamp.css';
 import './components/practice-card-art.css';
 
 import './admin-typography.css';
+
+import './components/listening-question-media.css';
+
+import './components/reading-question-tables.css';
