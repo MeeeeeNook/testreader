@@ -251,3 +251,20 @@
 .student-surface .home2 .home2-account p{margin:0!important;font:400 14.5px/1.45 var(--sans)!important;color:var(--sv-muted)!important}
 .student-surface .home2 .home2-account a{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;padding:0 18px}
 @media(max-width:640px){.student-surface .home2 .home2-account a{flex:1 1 100%;justify-content:center}}
+
+/* Teacher tests page */
+.teacher-tests-page{display:grid;gap:1rem;width:min(100%,64rem);margin:0 auto}
+.teacher-tests-page>.studio-panel{margin:0}
+.teacher-tests-page #teacher-exam-controls{margin-top:0}
+.teacher-tests-pick{display:grid;gap:.9rem}
+.teacher-tests-pick h2{margin:0}
+.teacher-tests-pick label{display:grid;gap:.4rem;font-weight:600}
+.teacher-tests-pick label>span{display:inline-flex;align-items:center;gap:.4rem}
+.teacher-tests-notice{display:flex;flex-wrap:wrap;align-items:center;gap:1rem}
+.teacher-tests-notice>div{flex:1 1 16rem}
+.teacher-tests-notice h2,.teacher-tests-notice p{margin:0}
+.teacher-tests-notice a{min-height:44px;display:inline-flex;align-items:center;gap:.4rem;text-decoration:none}
+.teacher-tests-link{display:flex;align-items:center;gap:.9rem;margin-top:1rem;min-height:56px;text-decoration:none;color:inherit}
+.teacher-tests-link>span{flex:1;display:grid;gap:.15rem}
+.teacher-tests-link small{color:var(--muted,#5f6b65)}
+.teacher-tests-link:hover strong{text-decoration:underline}

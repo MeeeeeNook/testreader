@@ -30,6 +30,7 @@ import {ImportPreview} from './components/ImportPreview';
 import {switchImportSkill,prepareImport,disposeImport,replaceImportAssets,type ImportPlan,type ImportCandidate} from './services/importPreview';
 import { PortalHeader } from "./components/PortalHeader";
 import { HomeView } from "./components/HomeView";
+import { TeacherTestsView } from "./components/TeacherTestsView";
 import { PracticeCatalog } from "./components/PracticeCatalog";
 import { KnowledgeView, ContributionView, LoginNotice } from "./components/CommunityViews";
 import { sectionSummaries } from "./services/portal";
@@ -962,6 +963,7 @@ export default function App() {
       case "practice": return "Practice Test";
       case "full": return "Full Test";
       case "full-exam": return "Create full test";
+      case "teacher-tests": return "Teacher tests";
       case "knowledge": return false ? "Chia sẻ kiến thức" : "Learning guides";
       case "forum": return "Forum";
       case "contribute": return false ? "Contributions" : "Contribute";
@@ -1148,6 +1150,7 @@ export default function App() {
             {["content-admin", "contributions-admin"].includes(route) && userRole === "admin" && <AdminCatalogGate ready={adminCatalogReady} error={catalogError} retrying={adminCatalogRetrying} onRetry={retryAdminCatalog}><ContentAdminView key={route} contributions={route === "contributions-admin"} onUploadFiles={handleUploadFiles} /></AdminCatalogGate>}
             {["progress", "vocabulary"].includes(route) && !user && <LoginNotice vi={false} text={false ? "Đăng nhập để lưu từ vựng, điểm và lịch sử làm bài. Mọi đề đều miễn phí, không cần đăng nhập để luyện tập." : "Sign in to save vocabulary, scores and history. All tests are free and open to guests."} />}
 
+            {route === 'teacher-tests'&&authReady&&<TeacherTestsView canTeach={isTeacher||userRole==='admin'} signedIn={!!user} tests={visibleCatalog} location={location} onNavigate={navigate} onNotify={notify}/>}
             {route === 'full-exam'&&<FullExamView canManageTeacherExams={isTeacher||userRole==='admin'} key={profile.id+':'+location} tests={visibleCatalog} profile={profile} location={location} onNavigate={navigate} onNotify={notify} onSaveVocabulary={handleSaveWord} onHistorySaved={()=>setAttempts(readAttempts(localStorage,profile.id))}/>}
             {route === "mock" && (
               <MockBuilderView

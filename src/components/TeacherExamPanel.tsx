@@ -18,7 +18,7 @@ interface Attempt {
   durations?:Durations; tabs:number; fullscreen:number; scores?:{listening:Score; reading:Score};
 }
 interface Dashboard {attempts:Attempt[]; options:ExamOptions}
-interface Props {listening:string; reading:string; onNotify:(message:string)=>void}
+interface Props {listening:string; reading:string; onNotify:(message:string)=>void; open?:boolean}
 const optionLabels:Record<keyof ExamOptions,string>={
   dictionary:'Allow dictionary',translation:'Allow translation',
   tabs:'Record tab leaves',fullscreen:'Record fullscreen exits',
@@ -91,8 +91,9 @@ function TeacherAttemptReview({exam,attempt,options,onClose}:{
   </Modal>;
 }
 
-export function TeacherExamPanel({listening,reading,onNotify}:Props) {
-  const [expanded,setExpanded]=useState(false);
+export function TeacherExamPanel({listening,reading,onNotify,open=false}:Props) {
+  const [toggled,setExpanded]=useState(false);
+  const expanded=open||toggled;
   const [options,setOptions]=useState<ExamOptions>({dictionary:false,translation:false,tabs:false,fullscreen:false});
   const [exams,setExams]=useState<Exam[]>([]), [selected,setSelected]=useState('');
   const [listRevision,setListRevision]=useState(0),[refresh,setRefresh]=useState(0);
@@ -142,9 +143,9 @@ export function TeacherExamPanel({listening,reading,onNotify}:Props) {
     finally{setCreating(false);}
   };
   return <section className="studio-panel" aria-label="Teacher test mode">
-    <button type="button" className="studio-secondary" aria-expanded={expanded} aria-controls="teacher-exam-controls" onClick={()=>setExpanded(!expanded)}>
+    {!open&&<button type="button" className="studio-secondary" aria-expanded={expanded} aria-controls="teacher-exam-controls" onClick={()=>setExpanded(!expanded)}>
       <GraduationCap size={18}/> Teacher test mode
-    </button>
+    </button>}
     {expanded&&<div id="teacher-exam-controls">
       <h2>Assign this full test</h2><p>Choose a Listening and a Reading test above. Students enter their name when they open the link.</p>
       <div className="studio-form-grid">{(Object.keys(optionLabels) as (keyof ExamOptions)[]).map(key=><label key={key}>
