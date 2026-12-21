@@ -51,7 +51,10 @@ export function parseReadingStructure(input:string):ReadingStructureCase[]{
 }
 // Approved local packet only. No exam text, choices or answers are shipped here.
 const inlineFormat='ielts-reading-inline-owner-v1';
-const inlineDigest='325d68837bf25092d1dbf43b04797a8e052f1bbf578632dc023f297267a96e73';
+const inlineDigests=new Set([
+ '325d68837bf25092d1dbf43b04797a8e052f1bbf578632dc023f297267a96e73',
+ '995b6da2e3418d884809091997b1adf2da10af2987e8eb9eb7b6ab7581f90068',
+]);
 const approvedInline=new WeakSet<ReadingStructureCase>();
 function freezePacket(value:unknown){
  if(value&&typeof value==='object'){
@@ -63,7 +66,7 @@ export async function loadReadingStructure(input:string):Promise<ReadingStructur
  assertOk(new TextEncoder().encode(input).length<=STRUCTURE_MAX_BYTES,'Reading review packet exceeds the size limit.');
  const packet=JSON.parse(input.replace(/^\uFEFF/,''));
  if(packet?.format!==inlineFormat)return parseReadingStructure(input);
- assertOk(await structuralMapHash(input)===inlineDigest,'Use the exact approved local inline Reading repair packet.');
+ assertOk(inlineDigests.has(await structuralMapHash(input)),'Use the exact approved local inline Reading repair packet.');
  const cases=parseReadingStructure(JSON.stringify({...packet,format:'ielts-reading-structural-staging'}));
  for(const c of cases){freezePacket(c);approvedInline.add(c);}
  return cases;

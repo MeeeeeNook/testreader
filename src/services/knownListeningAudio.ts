@@ -68,8 +68,11 @@ const cambridge17Fallbacks=new Map([
  ['test_99c33455-e08d-4fcc-850a-8ee85057a25b',3],
  ['test_ab94ffc4-46b9-4475-b911-e1f7d58efdb1',4],
 ]);
-export function knownListeningFallbackLinks(blocked:ReadonlyArray<{sourceTestId?:string}>){
+export function knownListeningFallbackLinks(blocked:ReadonlyArray<{sourceTestId?:string;position?:number}>){
  const numbers=new Set<number>();
  for(const b of blocked){const number=cambridge17Fallbacks.get(b.sourceTestId||'');if(number)numbers.add(number);}
- return [...numbers].sort().map(number=>({number,url:'https://engnovate.com/ielts-listening-tests/cambridge-ielts-17-academic-listening-test-'+number+'/'}));
+ const links=[...numbers].sort().map(number=>({title:'Cambridge IELTS 17 Listening Test '+number,url:'https://engnovate.com/ielts-listening-tests/cambridge-ielts-17-academic-listening-test-'+number+'/'}));
+ if(blocked.some(b=>b.sourceTestId==='test_d2e72025-b3d5-4900-bee8-e8b483262572'&&b.position===2))
+  links.push({title:'IELTS Vol 5 Academic Listening Test 4 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-5-academic-listening-test-4/'});
+ return links;
 }
