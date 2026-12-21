@@ -76,6 +76,7 @@ const StudentsView = React.lazy(() =>
   })),
 );
 import { LeaveTestDialog } from "./components/LeaveTestDialog";
+import {rememberBrowse,returnPath} from "./services/returnPath.js";
 
 export default function App() {
   const {
@@ -91,7 +92,7 @@ export default function App() {
   const route = page.name;
 
   const setupBackground=useRef('/practice');
-  useEffect(()=>{if(['practice','library','full','folder'].includes(route))setupBackground.current=location;},[route,location]);
+  useEffect(()=>{if(['practice','library','full','folder'].includes(route))setupBackground.current=location;rememberBrowse(location,window.sessionStorage);},[route,location]);
   const catalogLocation=route==='test'?setupBackground.current:location;
   const catalogFolder=/^\/folders\/([^/?]+)/.exec(catalogLocation);
   const [authReady, setAuthReady] = useState(false);
@@ -1010,7 +1011,7 @@ export default function App() {
           profile={profile}
           isPreview={activePreview}
           onReturnToLibrary={() => {
-            setRoute("library");
+            navigate(returnPath(activeTest.skill,Boolean(activeTest.sectionIds?.length),window.sessionStorage));
           }}
           onSaveVocabulary={handleSaveWord}
           onNotify={notify}
@@ -1023,7 +1024,7 @@ export default function App() {
   const loadCatalogSummary=async(test:TestMeta)=>{const patch=await firestoreAdapter.getCatalogSummary(test);setTests(previous=>previous.map(item=>item.id===test.id?{...item,...patch}:item));return patch;};
 
   return (
-    <div id="studioHub" className="studio-hub">
+    <div id="studioHub" className={'studio-hub'+(!isAdminHost(window.location.hostname)&&!['admin','editor','students','content-admin','contributions-admin'].includes(route)?' student-surface':'')}>
       {pendingNavigation && (
         <LeaveTestDialog
           onStay={cancelNavigation}
@@ -1145,6 +1146,7 @@ export default function App() {
                 tests={visibleCatalog}
                 onStartSession={handleStartSession}
                 onNotify={notify}
+                onNavigate={navigate}
               />
             )}
 
@@ -1296,7 +1298,7 @@ export default function App() {
               )}
             {/* Dedicated test setup page */}
             {route === "test" && selectedTestFull && !pageLoading && (
-              <TestSetup attempts={attempts} test={selectedTestFull} mode={setupMode} minutes={setupTime} section={setupSection} onMode={setSetupMode} onMinutes={setSetupTime} onSection={setSetupSection} onStart={handleConfirmStartTest} onClose={()=>navigate(setupBackground.current)}/>
+              <TestSetup attempts={attempts} test={selectedTestFull} mode={setupMode} minutes={setupTime} section={setupSection} onMode={setSetupMode} onMinutes={setSetupTime} onSection={setSetupSection} onStart={handleConfirmStartTest} backPath={returnPath(selectedTestFull.skill,page.name==='test'&&Boolean(page.section),window.sessionStorage)} onClose={()=>navigate(returnPath(selectedTestFull.skill,page.name==='test'&&Boolean(page.section),window.sessionStorage))}/>
             )}
           </React.Suspense>
         </main>

@@ -1,4 +1,5 @@
 import {testIntroductionPath} from '../services/testUrls.js';
+import {returnLabel} from '../services/returnPath.js';
 import React from 'react';
 import {ShareButton} from './ShareButton';
 import {setupLink} from '../services/sessionSettings';
@@ -9,7 +10,8 @@ import { Select } from './Select';
 import { examMinutes } from '../services/sessionSettings';
 import type { EditableTest } from '../types';
 
-export function TestSetup({test,mode,minutes,section,onMode,onMinutes,onSection,onStart,onClose,attempts=[]}: {
+export function TestSetup({test,mode,minutes,section,onMode,onMinutes,onSection,onStart,onClose,attempts=[],backPath='/practice'}: {
+  backPath?:string;
   attempts?:AttemptRecord[];
   test:EditableTest;mode:'practice'|'exam';minutes:number;section:'all'|number;
   onMode:(mode:'practice'|'exam')=>void;onMinutes:(minutes:number)=>void;onSection:(section:'all'|number)=>void;onStart:()=>void;onClose:()=>void;
@@ -17,7 +19,7 @@ export function TestSetup({test,mode,minutes,section,onMode,onMinutes,onSection,
   const selected = section === 'all' ? test : {...test,parts:[test.parts[section]],duration:test.skill==='listening'?10:test.duration};
   const limit = examMinutes(selected);
   return <article className={`test-setup test-introduction ${mode}`}>
-    <nav className="intro-breadcrumb"><a href="/practice">Practice library</a><span>/</span><span>{test.skill==='listening'?'Listening':'Reading'}</span></nav>
+    <nav className="intro-breadcrumb" aria-label="Breadcrumb"><a href={backPath} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey){e.preventDefault();onClose();}}}>{returnLabel(backPath)}</a><span>/</span><span>{test.skill==='listening'?'Listening':'Reading'}</span></nav>
     <div className="intro-overview"><TestCover id={test.id} title={test.title} image={test.coverImage} skill={test.skill}/><div><span className="portal-eyebrow">IELTS {test.skill.toUpperCase()} PRACTICE</span><h1>{section==='all'?test.title:test.skill==='listening'?test.title+' · Part '+(section+1):test.parts[section].title}</h1><p className="intro-test-id">Test ID: <span>{test.id}</span></p><div className="intro-facts"><span>{selected.parts.reduce((n,p)=>n+p.questions.length,0)} questions</span><span>{limit} minutes in test mode</span><span>{selected.parts.length} {test.skill==='listening'?(selected.parts.length===1?'part':'parts'):(selected.parts.length===1?'passage':'passages')}</span></div><p>Practise at your own pace or take a timed test. Review your score, answers and explanations after submitting.</p><ShareButton path={testIntroductionPath(test,section==='all'?undefined:test.parts[section].id)} title={test.title}/></div></div>
     <div className="setup-body"><h2><SlidersHorizontal size={21}/> Choose a mode</h2><div className="mode-cards">
       {(['practice','exam'] as const).map(value=><button key={value} className={`mode-card ${mode===value?'selected':''}`} aria-pressed={mode===value} onClick={()=>onMode(value)}><span className="mode-card-title">{value==='practice'?<Dumbbell/>:<Timer/>}{value==='practice'?'Practice mode':'Exam mode'}{mode===value&&<CheckCircle2 className="mode-check"/>}</span><span>{value==='practice'?'Choose your time limit, pause the clock, replay audio and use the dictionary.':'A timed IELTS simulation. The dictionary is disabled and listening audio plays once.'}</span></button>)}

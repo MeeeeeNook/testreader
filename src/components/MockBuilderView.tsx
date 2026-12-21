@@ -1,3 +1,4 @@
+import {TestFormatTabs,BuildSwitch} from './TestFormatTabs';
 import {BookOpen,Headphones,Shuffle,ArrowRight,Check,Clock,Layers,ShieldCheck,SlidersHorizontal} from 'lucide-react';
 import {Select} from "./Select";
 import React, { useState, useEffect } from 'react';
@@ -8,12 +9,14 @@ interface MockBuilderViewProps {
   tests: TestMeta[];
   onStartSession: (test: EditableTest, mode: 'practice' | 'exam', durationMinutes: number) => void;
   onNotify: (msg: string) => void;
+  onNavigate?: (path: string) => void;
 }
 
 export const MockBuilderView: React.FC<MockBuilderViewProps> = ({
   tests,
   onStartSession,
   onNotify,
+  onNavigate,
 }) => {
   const [skill, setSkill] = useState<'reading' | 'listening'>('reading');
   const [mode, setMode] = useState<'practice' | 'exam'>('exam');
@@ -170,7 +173,7 @@ export const MockBuilderView: React.FC<MockBuilderViewProps> = ({
 
   const minutes=skill==='reading'?60:40,unit=skill==='reading'?'Passage':'Part';
   return <div className="mock-builder">
-    <header className="mock-page-heading"><span className="portal-eyebrow">YOUR TEST, YOUR WAY</span><h1>Make room for your next milestone.</h1><p>Bring your favourite passages together in one focused IELTS session.</p></header>
+    {onNavigate&&<TestFormatTabs active="mock" skill={skill} onNavigate={onNavigate}/>}<header className="portal-page-heading catalog-heading"><div><h1>Build a test</h1><p>Mix {skill==='reading'?'passages':'parts'} from different tests into one session.</p></div></header>{onNavigate&&<BuildSwitch active="mock" onNavigate={onNavigate}/>}
     <div className="mock-layout"><div className="mock-main">
       <section className="mock-settings" aria-label="Test settings"><div className="mock-section-heading"><span>01</span><div><h2>Set your focus</h2><p>A little practice, or the full challenge.</p></div></div>
         <div className="mock-skill-options">{(['reading','listening'] as const).map(value=><button key={value} aria-pressed={skill===value} className={skill===value?'selected':''} onClick={()=>{setSkill(value);setError('');}}>{value==='reading'?<BookOpen size={22}/>:<Headphones size={22}/>}<span><strong>{value==='reading'?'Reading':'Listening'}</strong><small>{value==='reading'?'3 passages · 60 minutes':'4 parts · 40 minutes'}</small></span>{skill===value&&<Check size={17}/>}</button>)}</div>
