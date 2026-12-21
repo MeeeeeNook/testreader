@@ -1,4 +1,4 @@
-export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml';questionNumber?:number;before:string;after:string;evidence:string};
+export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml'|'transcriptAppend';recording?:{sha256:string;startSeconds:number;endSeconds:number};questionNumber?:number;before:string;after:string;evidence:string};
 export type ListeningBatch={edits:ListeningEdit[]};
 export const listeningRepairMax=512_000;
 const chars=(v:unknown,n:number):v is string=>typeof v==='string'&&v.length<=n;
@@ -10,10 +10,12 @@ export function parseListeningRepair(raw:string):ListeningBatch {
  const seen=new Set<string>(),revisions=new Map<string,number>();
  const edits=data.edits.map((e:ListeningEdit)=>{
   if(!e||!chars(e.testId,128)||!ident(e.testId)||!chars(e.sectionId,128)||!ident(e.sectionId)||!Number.isSafeInteger(e.baselineUpdatedAt)||e.baselineUpdatedAt<=0||
-  !['answer','questionHtml','passageHtml'].includes(e.field)||!chars(e.before,100000)||!chars(e.after,100000)||e.before===e.after||!chars(e.evidence,3000)||!e.evidence.trim())throw Error('Invalid or unchanged Listening edit.');
+  !['answer','questionHtml','passageHtml','transcriptAppend'].includes(e.field)||!chars(e.before,100000)||!chars(e.after,100000)||e.before===e.after||!chars(e.evidence,3000)||!e.evidence.trim())throw Error('Invalid or unchanged Listening edit.');
   if(e.field==='answer'){
    if(!Number.isSafeInteger(e.questionNumber)||e.questionNumber!<1||e.questionNumber!>100||!e.after.trim()||e.after.length>300||/[<>\x00-\x1f]/.test(e.after))throw Error('Invalid answer-key value.');
   }else if(e.questionNumber!==undefined)throw Error('Section edits must not include a question number.');
+  if(e.field==='transcriptAppend'&&(data.edits.length!==1||!validRecording(e.recording)))throw Error('A verified transcript append needs its own one-edit file and recording evidence.');
+  if(e.field!=='transcriptAppend'&&e.recording!==undefined)throw Error('Recording evidence applies only to a transcript append.');
   const key=[e.testId,e.sectionId,e.field,e.questionNumber].join('/');
   if(seen.has(key)||(revisions.has(e.testId)&&revisions.get(e.testId)!==e.baselineUpdatedAt))throw Error('Duplicate target or conflicting revision in review file.');
   seen.add(key);revisions.set(e.testId,e.baselineUpdatedAt);
@@ -26,8 +28,8 @@ export function groupListeningRepairs(batch:ListeningBatch) {
  for(const e of batch.edits)out.set(e.testId,[...(out.get(e.testId)||[]),e]);
  return out;
 }
-type Section={id:string;questions?:{number:number}[];slots?:Record<string,{numbers:number[]}>;questionHtml?:string;passageHtml?:string};
-export type ListeningMeta={id:string;skill:string;title?:string;updatedAt:number;deletedAt?:unknown;sectionSummaries?:{id:string}[]};
+type Section={id:string;testId?:string;audio?:string;audioStart?:number;audioEnd?:number;questions?:{number:number}[];slots?:Record<string,{numbers:number[]}>;questionHtml?:string;passageHtml?:string};
+export type ListeningMeta={id:string;skill:string;status?:string;title?:string;updatedAt:number;deletedAt?:unknown;sectionSummaries?:{id:string}[]};
 type Keys={keys?:Record<string,{answer?:string}>;transcripts?:Record<string,string>};
 const transcriptTags=/^<\/p>$|^<\/?(?:span|strong|b|em|i|u|br|p)>$|^<p style="text-align: justify;">$|^<span style="font-size: (?:18|20|22)px;">$/i;
 function safeTranscript(html:string) {
@@ -35,6 +37,11 @@ function safeTranscript(html:string) {
   if(!transcriptTags.test(tag))return '<';
   return '';
  }).indexOf('<')===-1;
+}
+function validRecording(r:ListeningEdit['recording']) {
+ return !!r&&Object.keys(r).sort().join(',')==='endSeconds,sha256,startSeconds'&&typeof r.sha256==='string'&&/^[0-9a-f]{64}$/.test(r.sha256)
+  &&Number.isFinite(r.startSeconds)&&Number.isFinite(r.endSeconds)&&r.startSeconds>=0&&r.endSeconds>r.startSeconds
+  &&r.endSeconds<=21600&&r.endSeconds-r.startSeconds<=600;
 }
 // Strip only boundary spaces, not any transcript characters or tags.
 const trim=(s:string)=>s.trim();
@@ -48,6 +55,20 @@ function shortTextEdit(before:string,after:string) {
 export function planListeningRepairs(edits:ListeningEdit[],meta:ListeningMeta,sections:Map<string,Section>,keys:Keys,isTextOnly:(before:string,after:string)=>boolean){
  if(!edits.length||meta.skill!=='listening'||meta.deletedAt||edits.some(e=>e.testId!==meta.id||e.baselineUpdatedAt!==meta.updatedAt))throw Error('Not an editable Listening test or the catalogue revision changed.');
  const privateEdits:ListeningEdit[]=[],publicEdits:ListeningEdit[]=[], moves:ListeningEdit[]=[];
+ const append=edits.find(e=>e.field==='transcriptAppend');
+ if(append){
+  const p=sections.get(append.sectionId),r=append.recording;
+  const tail=append.after.slice(append.before.length).trim();
+  if(edits.length!==1||meta.status!=='published'||meta.sectionSummaries?.filter(s=>s.id===append.sectionId).length!==1
+   ||p?.id!==append.sectionId||p.testId!==meta.id||!validRecording(r)||p.audio?.match(/^https:\/\/pub-[a-f0-9]{32}\.r2\.dev\/audio\/([a-f0-9]{64})\.mp3$/)?.[1]!==r!.sha256
+   ||r!.startSeconds<(p.audioStart||0)||(!!p.audioEnd&&r!.endSeconds>p.audioEnd)
+   ||keys.transcripts?.[append.sectionId]!==append.before||!append.before.trimEnd().endsWith('</p>')
+   ||!append.after.startsWith(append.before)||append.after.length>100000||tail.length>4000
+   ||!safeTranscript(tail)||! /^(?:<p>[^<>]+<\/p>\s*)+$/.test(tail)
+   ||!tail.replace(/<[^>]+>|&nbsp;|&#160;/g,'').trim())
+   throw Error('Exact published transcript, recording or append-only evidence did not match.');
+  return {publicEdits,privateEdits:[append]};
+ }
  const editedAnswers=new Set<number>();
  for(const e of edits) {
   const part=sections.get(e.sectionId);
@@ -75,4 +96,12 @@ export function planListeningRepairs(edits:ListeningEdit[],meta:ListeningMeta,se
   if(!tail.startsWith('<p')||!tail.endsWith('</p>')||tail!==trim(trim(to.after).slice(trim(to.before).length)))throw Error('Only the exact original transcript tail may be moved.');
  }
  return {privateEdits,publicEdits};
+}
+
+export function draftTranscriptAppendHtml(text:string) {
+ if(text.length>4000)throw Error('Append text is too long.');
+ const escape=(line:string)=>line.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]!);
+ const paragraphs=text.trim().split(/\r?\n\s*\r?\n/).map(p=>p.trim().replace(/\s+/g,' ')).filter(Boolean);
+ if(!paragraphs.length)throw Error('Enter the verified spoken text.');
+ return '\n'+paragraphs.map(p=>'<p>'+escape(p)+'</p>').join('\n');
 }

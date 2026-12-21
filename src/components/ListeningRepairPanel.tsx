@@ -19,9 +19,36 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
  }
  return <><details className="studio-panel">
    <summary>Apply reviewed Listening repairs</summary>
-   <p>Dry run checks this file against the current tests and writes nothing. Only the reviewed answer keys, short wording edits, and exact private transcript moves are supported. Audio, images, and answer controls are not changed by JSON reviews.</p>
+   <p>Dry run checks this file against the current tests and writes nothing. Only the reviewed answer keys, short wording edits, and exact private transcript moves or verified standalone appends are supported. Audio, images, and answer controls are not changed by JSON reviews.</p>
    <Cam16ListeningRestore onApplied={onApplied}/>
    <ListeningExplanationReview onApplied={onApplied}/>
+   <details>
+    <summary>Draft a verified transcript append</summary>
+    <p>Use the currently assigned recording SHA and elapsed seconds within that file. Draft and dry run do not save. Review the exact text before the ordinary Apply step below.</p>
+    <form onSubmit={event=>{
+     event.preventDefault();
+     if(pending.current)return;
+     const f=new FormData(event.currentTarget), value=(name:string)=>String(f.get(name)??'').trim();
+     setBatch(null);setChecked([]);setApplied(null);setConfirmed(false);
+     void execute(async()=>{
+      const {draftListeningTranscriptAppend,reviewListeningRepair}=await import('../services/listeningRepairClient');
+      const draft=await draftListeningTranscriptAppend({testId:value('test'),sectionId:value('part'),sha256:value('sha'),
+       startSeconds:Number(value('start')),endSeconds:Number(value('end')),text:value('words'),evidence:value('evidence')});
+      setBatch(draft);setChecked(await reviewListeningRepair(draft));
+     });
+    }}>
+     <fieldset disabled={busy}>
+      <label>Exact test ID <input name="test" required maxLength={128}/></label>
+      <label>Section <select name="part"><option value="p0">Part 1 (p0)</option><option value="p1">Part 2 (p1)</option><option value="p2">Part 3 (p2)</option><option value="p3">Part 4 (p3)</option></select></label>
+      <label>Recording SHA-256 <input name="sha" required pattern="[a-f0-9]{64}" maxLength={64}/></label>
+      <label>Recording start (seconds) <input name="start" type="number" min="0" step="any" required/></label>
+      <label>Recording end (seconds) <input name="end" type="number" min="0" step="any" required/></label>
+      <label>Verified spoken text (blank line separates paragraphs) <textarea name="words" required maxLength={4000}/></label>
+      <label>What was checked <textarea name="evidence" required maxLength={3000}/></label>
+      <button type="submit" className="studio-secondary">Stage draft and dry run</button>
+     </fieldset>
+    </form>
+   </details>
    <label>Listening review JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={event=>{
     const file=event.currentTarget.files?.[0];event.currentTarget.value='';
     if(pending.current)return;
@@ -32,10 +59,11 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
    {error&&<p role="alert">{error}</p>}
    {batch&&<>
      <details><summary>Review {batch.edits.length} field changes</summary><ol>{batch.edits.map((e,i)=><li key={i}>
-      <strong>{e.testId} / {e.sectionId}{e.questionNumber?' / Q'+e.questionNumber:''} / {e.field==='passageHtml'?'private transcript':e.field}</strong>
-      <p>{e.evidence}</p>
+      <strong>{e.testId} / {e.sectionId}{e.questionNumber?' / Q'+e.questionNumber:''} / {e.field==='passageHtml'?'private transcript':e.field==='transcriptAppend'?'verified private transcript append':e.field}</strong>
+      <p>{e.evidence}</p>{e.recording&&<p>Recording: {e.recording.startSeconds}–{e.recording.endSeconds} s · SHA-256 <code>{e.recording.sha256}</code></p>}
       {e.field==='answer'?<p><code>{e.before||'(empty)'}</code> → <code>{e.after}</code></p>:<details><summary>Show exact before and after</summary><pre style={{whiteSpace:'pre-wrap'}}>{e.before||'(empty)'}</pre><pre style={{whiteSpace:'pre-wrap'}}>{e.after||'(empty)'}</pre></details>}
      </li>)}</ol></details>
+     {batch.edits[0]?.field==='transcriptAppend'&&!applied&&<p role="status">Draft only. Nothing has been saved.</p>}
      {!applied&&<button className="studio-secondary" type="button" disabled={busy} onClick={()=>void execute(async()=>{
       setChecked([]);setConfirmed(false);
       const {reviewListeningRepair}=await import('../services/listeningRepairClient');setChecked(await reviewListeningRepair(batch));

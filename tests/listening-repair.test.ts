@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseListeningRepair,planListeningRepairs,type ListeningEdit} from '../src/services/listeningRepair';
+import {draftTranscriptAppendHtml,parseListeningRepair,planListeningRepairs,type ListeningEdit} from '../src/services/listeningRepair';
 
 const base={testId:'test-fixture',sectionId:'p0',baselineUpdatedAt:100,evidence:'Fixture evidence'};
 const meta={id:base.testId,skill:'listening',updatedAt:100};
@@ -35,4 +35,29 @@ test('Listening patch format refuses duplicate fields, injected keys and unexpec
  assert.throws(()=>parse([answer,answer]),/Duplicate/);
  assert.throws(()=>parse([{...answer,after:'<p>not plain text</p>'}]),/answer-key/);
  assert.throws(()=>parse([{...answer,field:'audio'}]),/Invalid/);
+});
+
+test('verified append writes one private transcript and fails closed on stale, mixed or unsafe input',()=>{
+ const sha='a'.repeat(64), before='<p>Prior transcript.</p>';
+ const raw={format:'ielts-listening-review',version:1,edits:[{testId:'sample',sectionId:'p3',baselineUpdatedAt:7,field:'transcriptAppend',before,after:before+'\n<p>Closing narration.</p>',evidence:'Verified closing narration against recording.',recording:{sha256:sha,startSeconds:7,endSeconds:11}}]};
+ const [edit]=parseListeningRepair(JSON.stringify(raw)).edits;
+ const meta={id:'sample',skill:'listening',status:'published',updatedAt:7,sectionSummaries:[{id:'p3'}]};
+ const part={id:'p3',testId:'sample',audio:'https://pub-'+('b'.repeat(32))+'.r2.dev/audio/'+sha+'.mp3',audioStart:2,audioEnd:12};
+ const keys={transcripts:{p3:before}};
+ const plan=(edits=[edit],m=meta,p=part,k=keys)=>planListeningRepairs(edits,m,new Map([['p3',p]]),k,()=>{throw Error('Unexpected public write')});
+ assert.deepEqual(plan(),{publicEdits:[],privateEdits:[edit]});
+ assert.throws(()=>plan([edit,edit]),/did not match/);
+ assert.throws(()=>plan([edit],{...meta,status:'draft'}),/did not match/);
+ assert.throws(()=>plan([edit],{...meta,updatedAt:8}),/revision/);
+ assert.throws(()=>plan([edit],meta,{...part,audioEnd:9}),/did not match/);
+ assert.throws(()=>plan([edit],meta,{...part,audio:'other.mp3'}),/did not match/);
+ assert.throws(()=>plan([edit],meta,part,{transcripts:{p3:'<p>Changed.</p>'}}),/did not match/);
+ for(const after of [before+'<script>unsafe</script>',before+'<p>Unclosed','<p>Rewritten.</p><p>Closing narration.</p>',before+'<p>&nbsp;</p>'])
+  assert.throws(()=>plan([{...edit,after}]),/did not match/);
+ assert.throws(()=>parseListeningRepair(JSON.stringify({...raw,edits:[...raw.edits,...raw.edits]})),/one-edit file/);
+});
+
+test('plain text draft escapes markup and splits only on blank lines',()=>{
+ assert.equal(draftTranscriptAppendHtml('One <test> & "word".\nContinue.\n\nNext paragraph.'),'\n<p>One &lt;test&gt; &amp; &quot;word&quot;. Continue.</p>\n<p>Next paragraph.</p>');
+ assert.throws(()=>draftTranscriptAppendHtml('  '),/verified spoken text/);
 });

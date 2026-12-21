@@ -4,7 +4,7 @@ import {roleForIdentity} from './access';
 import {firestoreAdapter} from './firestoreAdapter';
 import {requestJson} from './apiRequest';
 import {readingPatchHtmlPolicy,type ReadingPatchCheck} from './readingPatchClient';
-import {groupListeningRepairs,planListeningRepairs,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
+import {draftTranscriptAppendHtml,groupListeningRepairs,parseListeningRepair,planListeningRepairs,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
 type Reader=(ref:DocumentReference)=>Promise<DocumentSnapshot>;
 function owner(uid?:string) {
  const user=auth.currentUser;
@@ -64,4 +64,21 @@ export async function restoreCam16ListeningControls(baselineUpdatedAt?:number) {
  owner(uid);
  if(baselineUpdatedAt!==undefined)firestoreAdapter.clearRoleCache();
  return result;
+}
+
+/** Read only the target into the owner-local draft; no write and no unrelated keys returned. */
+export async function draftListeningTranscriptAppend(input:{testId:string;sectionId:string;sha256:string;startSeconds:number;endSeconds:number;text:string;evidence:string}){
+ const uid=owner(),{testId,sectionId,sha256,startSeconds,endSeconds}=input;
+ if(!/^[\w-]{1,128}$/.test(testId)||!/^p[0-3]$/.test(sectionId))throw Error('Enter the exact test ID and section ID (p0–p3).');
+ const suffix=draftTranscriptAppendHtml(input.text);
+ const [meta,keys]=await Promise.all([getDocFromServer(doc(db,'tests',testId)),getDocFromServer(doc(db,'test_keys',testId))]);
+ owner(uid);
+ const m=meta.data(),k=keys.data();
+ if(m?.status!=='published'||m.skill!=='listening'||m.id!==testId||k?.testId!==testId||!m.sectionSummaries?.some((s:{id:string})=>s.id===sectionId))throw Error('Exact published Listening test or section not found.');
+ const before=k.transcripts?.[sectionId];
+ if(typeof before!=='string'||!before.trim())throw Error('Existing private transcript not found.');
+ return parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits:[{
+  testId,sectionId,baselineUpdatedAt:m.updatedAt,field:'transcriptAppend',before,after:before+suffix,
+  recording:{sha256,startSeconds,endSeconds},evidence:input.evidence,
+ }]}));
 }
