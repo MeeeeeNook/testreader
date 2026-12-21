@@ -3,6 +3,7 @@ import {ListeningMediaEditor} from './ListeningMediaEditor';
 import {audioMime} from '../services/listening';
 import {TestCover} from "./TestCover";
 import {createId} from "../services/ids";
+import {AdminDiagramRepair} from './AdminDiagramRepair';
 import {RichEditor} from "./RichEditor";
 import {Select} from "./Select";
 import {FolderPicker} from "./FolderPicker";
@@ -357,6 +358,14 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
           <RichEditor documentId={part.id+':questions'} label="Questions" value={part.questionHtml} slots={part.slots} onUploadImage={uploadEditorImage} onChange={html=>updatePart(p=>{p.questionHtml=html;})}/>
         </div>
       </div>
+
+      {test.skill==='reading'&&part&&<AdminDiagramRepair key={part.id} part={part} onReplace={patch=>{
+        setTest(previous=>{
+          const index=previous.parts.findIndex(section=>section.id===patch.partId);
+          if(index<0||previous.parts[index][patch.field]!==patch.before)return previous;
+          return {...previous,parts:previous.parts.map((section,i)=>i===index?{...section,[patch.field]:patch.after}:section)};
+        });
+      }}/>}
 
       {/* Question Items & Answers Accordion */}
       <div className="studio-panel">
