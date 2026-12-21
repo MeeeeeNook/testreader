@@ -226,6 +226,7 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
         </div>
 
         <div className="studio-actions">
+          {test.skill==='listening'&&<a className="studio-secondary" href="/admin/tests" target="_blank" rel="noopener noreferrer">Reviewed Listening repairs (new tab)</a>}
           <button className="studio-secondary" onClick={() => onPreview(test)}>
             Preview Test
           </button>
@@ -234,14 +235,14 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
             onClick={() => handleCommit('draft')}
             disabled={saving||coverBusy||audioBusy}
           >
-            Save Draft
+            Save Whole-Test Draft
           </button>
           <button
             className="studio-primary"
             onClick={() => handleCommit('published')}
             disabled={saving||coverBusy||audioBusy}
           >
-            Publish to Library
+            Publish Whole Test to Library
           </button>
           <button className="studio-quiet" onClick={onClose}>
             Back

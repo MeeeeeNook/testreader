@@ -105,3 +105,25 @@ export function draftTranscriptAppendHtml(text:string) {
  if(!paragraphs.length)throw Error('Enter the verified spoken text.');
  return '\n'+paragraphs.map(p=>'<p>'+escape(p)+'</p>').join('\n');
 }
+
+export function draftQuestionWordingHtml(html:string,before:string,after:string){
+ if(!before||!after||before===after||before.length+after.length>260||/[<>&\x00-\x1f]/.test(before+after))
+  throw Error('Enter two different short plain-text phrases.');
+ // Treat tags (including quoted attributes), comments and entities as opaque.
+ const opaque=/<!--[^]*?-->|<(?:"[^"]*"|'[^']*'|[^"'<>])*>|&(?:#[0-9]+|#x[\da-f]+|[a-z][\da-z]+);/gi;
+ let last=0;const matches:number[]=[];
+ const word=(s:string)=>/[\p{L}\p{N}_]/u.test(s);
+ function scan(end:number){
+  const block=html.slice(last,end);
+  if(block.includes('<')||block.includes('>'))throw Error('Unsupported question markup.');
+  for(let at=block.indexOf(before);at>=0;at=block.indexOf(before,at+1)){
+   if(word(before[0])&&word(block[at-1]||'')||word(before.at(-1)!)&&word(block[at+before.length]||''))continue;
+   matches.push(last+at);
+  }
+ }
+ for(const m of html.matchAll(opaque)){scan(m.index!);last=m.index!+m[0].length;}
+ scan(html.length);
+ if(matches.length!==1)throw Error('The exact phrase must occur once in question text, not in a slot label, option, or markup.');
+ const at=matches[0];
+ return html.slice(0,at)+after+html.slice(at+before.length);
+}

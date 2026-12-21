@@ -4,7 +4,7 @@ import {roleForIdentity} from './access';
 import {firestoreAdapter} from './firestoreAdapter';
 import {requestJson} from './apiRequest';
 import {readingPatchHtmlPolicy,type ReadingPatchCheck} from './readingPatchClient';
-import {draftTranscriptAppendHtml,groupListeningRepairs,parseListeningRepair,planListeningRepairs,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
+import {draftQuestionWordingHtml,draftTranscriptAppendHtml,groupListeningRepairs,parseListeningRepair,planListeningRepairs,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
 type Reader=(ref:DocumentReference)=>Promise<DocumentSnapshot>;
 function owner(uid?:string) {
  const user=auth.currentUser;
@@ -80,5 +80,21 @@ export async function draftListeningTranscriptAppend(input:{testId:string;sectio
  return parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits:[{
   testId,sectionId,baselineUpdatedAt:m.updatedAt,field:'transcriptAppend',before,after:before+suffix,
   recording:{sha256,startSeconds,endSeconds},evidence:input.evidence,
+ }]}));
+}
+
+export async function draftListeningQuestionWording(input:{testId:string;sectionId:string;before:string;after:string;evidence:string}){
+ const uid=owner(),{testId,sectionId}=input;
+ if(!/^[\w-]{1,128}$/.test(testId)||!/^p[0-3]$/.test(sectionId))throw Error('Enter the exact test ID and section ID (p0–p3).');
+ const root=doc(db,'tests',testId);
+ const [meta,part]=await Promise.all([getDocFromServer(root),getDocFromServer(doc(root,'sections',sectionId))]);
+ owner(uid);
+ const m=meta.data(),p=part.data();
+ if(m?.status!=='published'||m.skill!=='listening'||m.id!==testId||p?.id!==sectionId||p.testId!==testId||!m.sectionSummaries?.some((s:{id:string})=>s.id===sectionId)||typeof p.questionHtml!=='string')
+  throw Error('Exact published Listening test or section not found.');
+ const before=p.questionHtml,after=draftQuestionWordingHtml(before,input.before,input.after);
+ if(!readingPatchHtmlPolicy.isTextOnly(before,after))throw Error('The correction would affect question layout or controls.');
+ return parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits:[{
+  testId,sectionId,baselineUpdatedAt:m.updatedAt,field:'questionHtml',before,after,evidence:input.evidence,
  }]}));
 }

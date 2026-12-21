@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {draftTranscriptAppendHtml,parseListeningRepair,planListeningRepairs,type ListeningEdit} from '../src/services/listeningRepair';
+import {draftQuestionWordingHtml,draftTranscriptAppendHtml,parseListeningRepair,planListeningRepairs,type ListeningEdit} from '../src/services/listeningRepair';
 
 const base={testId:'test-fixture',sectionId:'p0',baselineUpdatedAt:100,evidence:'Fixture evidence'};
 const meta={id:base.testId,skill:'listening',updatedAt:100};
@@ -60,4 +60,13 @@ test('verified append writes one private transcript and fails closed on stale, m
 test('plain text draft escapes markup and splits only on blank lines',()=>{
  assert.equal(draftTranscriptAppendHtml('One <test> & "word".\nContinue.\n\nNext paragraph.'),'\n<p>One &lt;test&gt; &amp; &quot;word&quot;. Continue.</p>\n<p>Next paragraph.</p>');
  assert.throws(()=>draftTranscriptAppendHtml('  '),/verified spoken text/);
+});
+
+test('wording draft changes exactly one text occurrence and never attributes, entities or partial words',()=>{
+ const before='<p title="speling > note">A speling example.<span data-slot="s1"></span></p>';
+ const after=draftQuestionWordingHtml(before,'speling','spelling');
+ assert.equal(after,before.replace('A speling','A spelling'));
+ for(const html of ['<p title="speling">Text</p>','<p>speling speling</p>','<p>misspeling</p>','<p>&speling;</p>','<!-- speling --><p>Text</p>'])
+  assert.throws(()=>draftQuestionWordingHtml(html,'speling','spelling'),/occur once/);
+ assert.throws(()=>draftQuestionWordingHtml(before,'speling','<b>spelling</b>'),/plain-text/);
 });

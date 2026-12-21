@@ -66,7 +66,7 @@ test('switching between Reading passages remounts both editors without losing un
   assert.match(editor('Reading passage').textContent || '', /Preserve first edit/);
   await click('3. Yawning');
   assert.match(editor('Questions').textContent || '', /Preserve third edit/);
-  await click('Save Draft');
+  await click('Save Whole-Test Draft');
   assert.equal(saved.length, 1);
   assert.match(saved[0].parts[0].passageHtml,/Preserve first edit/);
   assert.doesNotMatch(saved[0].parts[1].passageHtml,/Preserve (?:first|third) edit/);
