@@ -58,3 +58,33 @@
 }
 .app .compact-audio.learner-listening-audio,.listening-player.learner-listening-audio{display:flex;flex-wrap:wrap;align-items:center;row-gap:7px}
 @media(pointer:coarse){.audio-seek-buttons .reader-icon,.audio-part-navigation button{min-width:44px;min-height:44px}}
+
+/* Short solution/attempt review: reserve space for the questions and keep
+   playback, navigation and answer controls available. Not used during exams. */
+@media(max-height:700px){
+ .app.listening-workspace.exam-finished .compact-audio.learner-listening-audio{
+  padding:5px 10px 7px;column-gap:7px;row-gap:3px;
+ }
+ .app.listening-workspace.exam-finished .reader-toolbar{padding-block:3px}
+}
+@media(min-width:701px) and (max-height:700px){
+ .app.listening-workspace.exam-finished .audio-part-navigation{flex:0 1 auto}
+ .app.listening-workspace.exam-finished .audio-part-navigation small{max-width:18em}
+}
+@media(max-width:700px) and (max-height:700px){
+ .app.listening-workspace.exam-finished .compact-reader-footer{
+  flex-wrap:nowrap;gap:4px;padding:4px 8px calc(4px + env(safe-area-inset-bottom));
+  min-height:52px;
+ }
+ .app.listening-workspace.exam-finished .compact-reader-footer .question-nav{
+  order:0;flex:1 1 88px;
+ }
+ .app.listening-workspace.exam-finished .compact-reader-footer .reader-progress{
+  position:absolute;inline-size:1px;block-size:1px;margin:-1px;padding:0;
+  overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+ }
+ .app.listening-workspace.exam-finished .compact-reader-footer .reader-footer-actions{
+  gap:4px;margin-left:0;flex-shrink:0;
+ }
+ .app.listening-workspace.exam-finished .solution-score-banner{padding-block:3px}
+}
