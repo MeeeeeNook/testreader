@@ -7,8 +7,6 @@ export function collapseBlankParagraphs(html: string): string {
   template.content.querySelectorAll('p,div').forEach(node => {
     const element = node as HTMLElement;
     if (element.querySelector('[data-slot],img,svg,table,audio,video,input,select,textarea,iframe')) return;
-    const children = Array.from(element.children);
-    if (children.some(child => child.tagName !== 'BR')) return;
     if ((element.textContent || '').replace(/[\s\u00a0\u200b]+/g, '') !== '') return;
     element.remove();
   });

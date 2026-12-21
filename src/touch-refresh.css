@@ -5,12 +5,15 @@
 .choice-chips{display:inline-flex;flex-wrap:wrap;gap:8px;vertical-align:middle;margin:4px 0}
 .choice-chips button{min-height:44px;min-width:64px;padding:8px 14px;border:1.5px solid #cfdccb;border-radius:10px;background:#fff;color:#334a39;font:600 14px/1.2 var(--sans,system-ui,sans-serif);letter-spacing:.02em;cursor:pointer;touch-action:manipulation;transition:background .12s,border-color .12s}
 .choice-chips button:hover:not(:disabled){border-color:#7f9f84;background:#f4f8f1}
-.choice-chips button.is-chosen{background:#2f6b4c;border-color:#2f6b4c;color:#fff}
+.choice-chips button.is-chosen,.app .choice-chips button.is-chosen,.app .choice-chips button.is-chosen:hover{background:#2f6b4c!important;border-color:#2f6b4c!important;color:#fff!important}
 .choice-chips button:focus-visible{outline:3px solid #8fb39a;outline-offset:2px}
 .choice-chips button:disabled{cursor:default;opacity:.75}
 .choice-chips button:disabled.is-chosen{opacity:1}
 .fill-field:has(.choice-chips){display:block;margin:6px 0 10px}
 .fill-field:has(.choice-chips)>label{display:block;margin-bottom:4px}
+
+/* Flag buttons beside each question: a real tap target */
+.app .inline-question-flags .question-flag{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 
 /* ---------- Form controls & dropdowns ---------- */
 .select-popover [role=option]{min-height:44px}
