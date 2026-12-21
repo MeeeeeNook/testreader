@@ -1,5 +1,5 @@
 import { scoreTest, estimatedBand, type QuestionKey, type ScoringPart } from '../src/services/scoring.ts';
-import { textAnswerFormat } from "../src/services/structuredAnswers.ts";
+import { assessmentTextFormats } from "../src/services/structuredAnswers.ts";
 
 export interface AssessmentStore {
   test: (id: string) => Promise<any>;
@@ -69,13 +69,9 @@ export async function loadAssessment(store: AssessmentStore, request: any, admin
       }
       const groups = slots.filter(s => s.type === 'multi').map(s => s.numbers.map(n => mapping.get(n)!));
       if (groups.some(g => g.some(n => n === undefined))) throw new AssessmentError(409, 'A multiple-choice group is incomplete.');
-      const structuredFormats = new Map<number, 'structured' | 'clock'>();
-      if (skill === 'reading' || skill === 'listening') for (const slot of slots) {
-        if (slot.type === 'text' && slot.numbers.length === 1) {
-          const n = mapping.get(slot.numbers[0]);
-          if (n !== undefined) structuredFormats.set(n, textAnswerFormat(slot, section.questionHtml));
-        }
-      }
+      const structuredFormats = skill==='reading'||skill==='listening'
+        ? assessmentTextFormats(slots,section.questionHtml,mapping,questions)
+        : undefined;
       parts.push({ structuredFormats, numbers: [...mapping.values()], keys, missing: [...mapping.values()].filter(n => keys[n].missing), multiGroups: groups });
     }
   }

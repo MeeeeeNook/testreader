@@ -3,7 +3,7 @@
  * Exact source variants are preferred; Reading and Listening text slots support limited format equivalence.
  */
 
-import { structuredAnswerMatches } from "./structuredAnswers";
+import { structuredAnswerMatches, type StructuredAnswerFormat } from "./structuredAnswers";
 
 export interface QuestionKey {
   missing?: boolean;
@@ -44,7 +44,7 @@ export function normalizeAnswer(value: unknown): string {
     .toLowerCase();
 }
 
-export function answerMatches(response: string, key: QuestionKey, format?: 'structured' | 'clock'): boolean {
+export function answerMatches(response: string, key: QuestionKey, format?:StructuredAnswerFormat): boolean {
   const value = normalizeAnswer(response);
   if (!value) return false;
   return String(key.answer || '')
@@ -55,7 +55,9 @@ export function answerMatches(response: string, key: QuestionKey, format?: 'stru
         const letter = /^([a-z]|[ivxlcdm]+)(?:\s*[.\-—–•·]\s*|\s+|$)/i.exec(answer);
         if (letter && value === letter[1].toLowerCase()) return true;
       }
-      return value === answer || (format !== undefined && structuredAnswerMatches(value, answer, format === 'clock'));
+      return value === answer || (format !== undefined && structuredAnswerMatches(value, answer,
+        (typeof format==='string'?format:format.format)==='clock',/^(?:matching|heading|multiple_choice|true_false|yes_no|map|diagram)/.test(key.kind||'')?{excluded:true}:
+          typeof format==='object'?format.integerWords:undefined));
     });
 }
 
@@ -64,7 +66,7 @@ export interface ScoringPart {
   keys: Map<number, QuestionKey> | Record<number, QuestionKey>;
   missing?: Set<number> | number[];
   multiGroups?: number[][];
-  structuredFormats?: ReadonlyMap<number, 'structured' | 'clock'>;
+  structuredFormats?: ReadonlyMap<number, StructuredAnswerFormat>;
 }
 
 export function scoreTest(

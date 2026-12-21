@@ -1,3 +1,5 @@
+import {equivalentIntegerWords,integerWordPolicy,type IntegerWordPolicy} from './cardinalAnswers';
+
 /** Compare well-defined formats, not meanings or similarly spelt words. */
 type Clock = { hour: number; minute: number; meridiem?: 'a' | 'p' };
 
@@ -94,12 +96,13 @@ function quantitySignature(s: string): string | null {
 }
 
 /** Called after exact source-variant and option-label checks, for a Reading or Listening text slot only. */
-export function structuredAnswerMatches(value: string, answer: string, clockHint = false): boolean {
+export function structuredAnswerMatches(value: string, answer: string, clockHint = false, integerWords?:IntegerWordPolicy): boolean {
   if (equivalentClock(value, answer, clockHint)) return true;
   const date = dateSignature(answer);
   if (date !== null) return date === dateSignature(value);
   const quantity = quantitySignature(answer);
-  return quantity !== null ? quantity === quantitySignature(value) : groupedIntegerMatches(value, answer);
+  return quantity !== null ? quantity === quantitySignature(value) : groupedIntegerMatches(value, answer) ||
+    (!clockHint&&equivalentIntegerWords(value,answer,integerWords));
 }
 
 /** Use only unmistakable wording, not generic mentions of a time or duration. */
@@ -132,4 +135,31 @@ export function textAnswerFormat(slot: { id?: string; label?: string }, question
     }
   }
   return 'structured';
+}
+
+
+export type TextAnswerContext={format:'structured'|'clock';integerWords:IntegerWordPolicy};
+export type StructuredAnswerFormat='structured'|'clock'|TextAnswerContext;
+
+/** Identical trusted text-slot selection for live grading and local editor previews. */
+export function assessmentTextFormats(
+ slots: {id?:string;type:string;numbers:number[];label?:string}[],
+ questionHtml?:string,
+ numberMap?:ReadonlyMap<number,number>,
+ questions?:{number:number;kind?:string}[],
+):Map<number,TextAnswerContext> {
+ const counts=new Map<number,number>();
+ for(const s of slots)for(const n of s.numbers)counts.set(n,(counts.get(n)||0)+1);
+ const kinds=new Map(questions?.map(q=>[q.number,q.kind]));
+ const formats=new Map<number,TextAnswerContext>();
+ for(const s of slots){
+  if(s.type!=='text'||s.numbers.length!==1||counts.get(s.numbers[0])!==1)continue;
+  const n=numberMap?numberMap.get(s.numbers[0]):s.numbers[0];
+  if(n!==undefined){
+   const integerWords=integerWordPolicy(s,questionHtml);
+   if(/^(?:matching|heading|multiple_choice|true_false|yes_no|map|diagram)/.test(kinds.get(s.numbers[0])||''))integerWords.excluded=true;
+   formats.set(n,{format:textAnswerFormat(s,questionHtml),integerWords});
+  }
+ }
+ return formats;
 }

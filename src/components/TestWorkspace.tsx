@@ -42,6 +42,7 @@ import { saveAttempt } from "../services/localHistory.js";
 import { auth } from "../firebase";
 import { firestoreAdapter } from "../services/firestoreAdapter";
 import { scoreTest, estimatedBand } from "../services/scoring";
+import { assessmentTextFormats } from "../services/structuredAnswers";
 
 interface TestWorkspaceProps {
   teacherOptions?: {dictionary:boolean;translation:boolean};
@@ -453,6 +454,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
           test.parts.map((p) => ({
             numbers: p.questions.map((q) => q.number),
             keys: Object.fromEntries(p.questions.map((q) => [q.number, q])),
+            structuredFormats: assessmentTextFormats(Object.values(p.slots),p.questionHtml,undefined,p.questions),
             missing: p.questions.filter((q) => q.missing).map((q) => q.number),
             multiGroups: Object.values(p.slots)
               .filter((s) => s.type === "multi")
