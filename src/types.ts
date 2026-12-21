@@ -75,6 +75,15 @@ export interface EditableTest {
   sourceSections?: { testId: string; sectionId: string }[];
 }
 
+export interface SectionSummary {
+  id: string;
+  index: number;
+  title: string;
+  questions: number;
+  kinds: string[];
+  coverImage?: string;
+}
+
 export interface TestMeta {
   slug?:string;
   audioFiles?: ListeningRecording[];
@@ -95,7 +104,7 @@ export interface TestMeta {
   duration: number;
   passages: number;
   passageTitles?: string[];
-  sectionSummaries?: {id:string;index:number;title:string;questions:number;kinds:string[]}[];
+  sectionSummaries?: SectionSummary[];
   questions: number;
   updatedAt: number;
   createdAt?: number;

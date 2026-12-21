@@ -237,6 +237,19 @@
       "sha256": "355588b6a6e81c805c88af248f83aea018ac23be568e5d29a3902eb9a405b7f5"
     },
     {
+      "id": "library-reading-room",
+      "file": "library-reading-room.webp",
+      "title": "Reading Room, Library of Congress, Washington, D.C.",
+      "credit": "Carol M. Highsmith; Library of Congress",
+      "license": "Public Domain",
+      "source": "https://www.loc.gov/item/2011633411/",
+      "rightsEvidence": "Item expressly identifies Carol M. Highsmith as photographer and part of Highsmith Archive; collection rights page: “Highsmith’s photographs are in the public domain.”",
+      "width": 560,
+      "height": 315,
+      "bytes": 33450,
+      "sha256": "7dda03e725e3dc4147f159beb4ad1b5d63e3854473027a6151164b891a72ad55"
+    },
+    {
       "id": "marine-coral",
       "file": "marine-coral.webp",
       "title": "Dr. Lauren Toth operates an underwater coral drill",
@@ -274,6 +287,19 @@
       "height": 315,
       "bytes": 23940,
       "sha256": "843a178520377a849775718bfbf26a587c435976f8b3f6760cb3c6e382fd5726"
+    },
+    {
+      "id": "pennsylvania-forest",
+      "file": "pennsylvania-forest.webp",
+      "title": "Farms, forests and rolling hills in Lycoming County, Pennsylvania",
+      "credit": "Lycoming County Department of Planning and Community Development; via USGS",
+      "license": "Public Domain",
+      "source": "https://www.usgs.gov/media/images/farms-forests-and-rolling-hills-lycoming-county-pennsylvania",
+      "rightsEvidence": "First-party image listing: Sources/Usage: Public Domain.",
+      "width": 560,
+      "height": 315,
+      "bytes": 33840,
+      "sha256": "5d2465602d1b262bcb90e89b10bcf81a848bd2205dca0a3a083fb20b033b5905"
     },
     {
       "id": "pyramids-lane",

@@ -30,5 +30,6 @@ import './admin-workspace.css';
 import './student-experience.css';
 import './touch-refresh.css';
 import './student-revamp.css';
+import './components/practice-card-art.css';
 
 import './admin-typography.css';

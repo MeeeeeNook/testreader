@@ -45,7 +45,26 @@ test('Reading and Listening complete-test catalogs expose filters and match type
   await act(async()=>root.render(React.createElement(Catalog,{key:skill})));assert.equal(document.querySelectorAll('.practice-card').length,2);assert.ok(document.querySelector('[aria-label="Passage or section"]'));assert.match(document.querySelector('.catalog-filter-panel')!.textContent!,/Question type/);
   await click('[aria-label="Passage or section"]');await act(async()=>[...document.querySelectorAll('[role="option"]')].find(node=>node.textContent===(skill==='reading'?'Passage 2':'Part 2'))!.dispatchEvent(new window.Event('click',{bubbles:true})));
   const matching=[...document.querySelectorAll('.catalog-filter-panel label')].find(node=>node.textContent===(skill==='reading'?'Matching Features':'Matching'))!.querySelector('input')!;await act(async()=>{(matching as any).checked=true;matching.dispatchEvent(new window.Event('click',{bubbles:true}));});
-  assert.equal(document.querySelectorAll('.practice-card').length,1);assert.ok(document.querySelector('.practice-card')!.textContent!.includes(skill+' test'));assert.match(document.querySelector('.passage-badge')!.textContent!,/FULL TEST/);
+  assert.equal(document.querySelectorAll('.practice-card').length,1);assert.ok(document.querySelector('.practice-card')!.textContent!.includes(skill+' test'));assert.match(document.querySelector('.practice-full-banner-meta')!.textContent!,new RegExp(skill.toUpperCase()));assert.equal(document.querySelector('.practice-card-art img'),null);assert.ok(document.querySelector('.practice-card [aria-label="Share test introduction"]'));
   await click('[aria-label="Passage or section"]');await act(async()=>[...document.querySelectorAll('[role="option"]')].find(node=>node.textContent===(skill==='reading'?'Passage 1':'Part 1'))!.dispatchEvent(new window.Event('click',{bubbles:true})));assert.equal(document.querySelectorAll('.practice-card').length,0);
  }}finally{await act(async()=>root.unmount());}
+});
+
+test('catalogues default to Series order; explicit sorts override it and Mini orders part indexes',async()=>{
+ const window=environment(),root=createRoot(document.getElementById('app')!);
+ const series=[[2,1],[1,10],[1,2],[1,1]].map(([q,n],i)=>({...tests[0],id:'series-'+i,slug:'q-'+q+'-t-'+n,title:`Forecast Reading Quý ${q} - Test ${n}`,updatedAt:100-i,sectionSummaries:[2,0,1].map(k=>({id:'p'+k,index:k,title:`Quarter ${q}, test ${n}, passage ${k+1}`,questions:10,kinds:[]}))}));
+ let setPath:(path:string)=>void=()=>{};
+ function Catalog({full}: {full:boolean}){const [path,set]=React.useState(full?'/full-tests':'/practice');setPath=set;return React.createElement(PracticeCatalog,{tests:series,profile,attempts:[],location:path,onNavigate:set,full});}
+ const headings=()=>[...document.querySelectorAll('.practice-card h2')].map(node=>node.textContent);
+ const select=async(label:string)=>{await act(async()=>document.querySelector('[aria-label="Sort tests"]')!.dispatchEvent(new window.Event('click',{bubbles:true})));await act(async()=>[...document.querySelectorAll('[role="option"]')].find(o=>o.textContent===label)!.dispatchEvent(new window.Event('click',{bubbles:true})));};
+ try{
+  await act(async()=>root.render(React.createElement(Catalog,{key:'full',full:true})));
+  assert.match(document.querySelector('[aria-label="Sort tests"]')!.textContent!,/Series order/);
+  const expected=[series[3],series[2],series[1],series[0]].map(t=>t.title);assert.deepEqual(headings(),expected);
+  await select('Recently updated');assert.deepEqual(headings(),series.map(t=>t.title));
+  await act(async()=>setPath('/full-tests?sort=title-desc'));assert.deepEqual(headings(),[...expected].reverse());
+  await select('Series order');assert.deepEqual(headings(),expected);
+  await act(async()=>root.render(React.createElement(Catalog,{key:'mini',full:false})));
+  assert.deepEqual(headings().slice(0,4),['Quarter 1, test 1, passage 1','Quarter 1, test 1, passage 2','Quarter 1, test 1, passage 3','Quarter 1, test 2, passage 1']);
+ }finally{await act(async()=>root.unmount());}
 });

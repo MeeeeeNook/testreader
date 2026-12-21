@@ -28,7 +28,7 @@ export function sectionSummaries(test: EditableTest) {
   return {id:p.id || `p${index}`,index:p.position ? p.position-1 : index,title:p.title,questions:p.questions.length,kinds:[...kinds]};
  });
 }
-export function catalogSections(test: TestMeta) {
+export function catalogSections(test: TestMeta): NonNullable<TestMeta["sectionSummaries"]> {
  return test.sectionSummaries || Array.from({length:test.passages},(_,index)=>({id:`p${index}`,index,title:test.passageTitles?.[index] || `${test.skill==='reading'?'Passage':'Part'} ${index+1}`,questions:0,kinds:[] as string[]}));
 }
 export function countsAsAttempt(uid: string | null | undefined, manual: boolean, total: number, responses: Record<string, string>, numbers: number[]) {

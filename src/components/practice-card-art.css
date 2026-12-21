@@ -1,0 +1,88 @@
+/* Full-test banners use licensed collection imagery, not a passage/test photo. */
+.student-surface .practice-card .practice-full-banner,
+.practice-card .practice-full-banner {
+  --cover-base: #f4eed9;
+  --cover-edge: #cfdfdd;
+  --cover-ink: #223833;
+  --cover-photo: url("/studio-covers/library-reading-room.webp");
+  --cover-focus: 50% 54%;
+  isolation: isolate;
+  min-height: 132px;
+  background: linear-gradient(124deg, var(--cover-base) 12%, var(--cover-edge));
+  color: var(--cover-ink);
+}
+.practice-card .practice-full-banner[data-palette="forecast-1"] { --cover-base: #f0f4d6; --cover-edge: #acd4aa; --cover-ink: #18362a; --cover-photo: url("/studio-covers/pennsylvania-forest.webp"); --cover-focus: 63% 45%; }
+.practice-card .practice-full-banner[data-palette="forecast-2"] { --cover-base: #e9f4ff; --cover-edge: #a8cde9; --cover-ink: #18354d; --cover-photo: url("/studio-covers/scenery-glacier.webp"); --cover-focus: 54% 53%; }
+.practice-card .practice-full-banner[data-palette="forecast-3"] { --cover-base: #fff0d9; --cover-edge: #efb6a0; --cover-ink: #4a2a20; --cover-photo: url("/studio-covers/historic-city.webp"); --cover-focus: 55% 48%; }
+.practice-card .practice-full-banner[data-palette="forecast-4"] { --cover-base: #f5eafd; --cover-edge: #c9b5e7; --cover-ink: #34254a; --cover-photo: url("/studio-covers/historic-bridge.webp"); --cover-focus: 64% 45%; }
+.practice-card .practice-full-banner[data-palette="forecast"] { --cover-base: #f4eedb; --cover-edge: #cfd7e9; --cover-ink: #2f3451; --cover-photo: url("/studio-covers/natural-landscape.webp"); }
+.practice-card .practice-full-banner[data-palette="cambridge-1"] { --cover-base: #edeeff; --cover-edge: #c5cbe8; --cover-ink: #292f57; }
+.practice-card .practice-full-banner[data-palette="cambridge-2"] { --cover-base: #f7eddb; --cover-edge: #b9d8d9; --cover-ink: #243c42; }
+.practice-card .practice-full-banner[data-palette="cambridge-3"] { --cover-base: #f2f0db; --cover-edge: #b8d8c4; --cover-ink: #274032; }
+.practice-card .practice-full-banner[data-palette^="volume-"] { --cover-photo: url("/studio-covers/history-travel-india.webp"); --cover-focus: 55% 49%; }
+.practice-card .practice-full-banner[data-palette="volume-1"] { --cover-base: #faf0d8; --cover-edge: #dfc39e; --cover-ink: #493622; }
+.practice-card .practice-full-banner[data-palette="volume-2"] { --cover-base: #fae9ed; --cover-edge: #dcb3cc; --cover-ink: #482940; }
+.practice-card .practice-full-banner[data-palette="volume-3"] { --cover-base: #f3f3d8; --cover-edge: #bcd2a5; --cover-ink: #283b29; }
+
+.practice-full-banner::before,
+.practice-full-banner::after {
+  content: ""; pointer-events: none; position: absolute; inset: 0; z-index: 0;
+}
+.practice-full-banner::before {
+  background: var(--cover-photo) var(--cover-focus) / cover no-repeat;
+  filter: grayscale(.35) blur(3px);
+  transform: scale(1.10);
+  opacity: .32;
+  mask-image: linear-gradient(113deg, #0004, #0009 41%, #000 93%);
+}
+.practice-full-banner::after {
+  background:
+    radial-gradient(ellipse at 50% 47%, #fff8 3%, #fff4 32%, transparent 68%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='154' height='154'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.81' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.095'/%3E%3C/svg%3E");
+}
+.practice-full-banner-labels {
+  position: absolute; inset: 0; z-index: 1;
+  display: grid; place-items: center;
+  color: var(--cover-ink);
+}
+.practice-full-banner-labels::after { content: none; }
+.practice-full-banner-meta {
+  position: absolute; inset: 13px 15px auto; display: flex; align-items: baseline;
+  justify-content: space-between; gap: 8px; color: var(--cover-ink);
+  font: 760 10px/1.25 var(--sans, system-ui); letter-spacing: .085em; text-transform: uppercase;
+}
+.practice-full-banner-meta span {
+  border-radius: 5px; padding: 4px 7px;
+  background: #fff6;
+  color: color-mix(in srgb, var(--cover-ink) 72%, #111820);
+}
+.practice-full-banner-meta span:last-child { text-align: right; }
+.practice-full-banner-labels > strong {
+  max-width: calc(100% - 84px); margin-top: 9px; text-align: center; overflow-wrap: anywhere;
+  font: 600 clamp(28px, 3vw, 39px)/1.07 Georgia, 'Times New Roman', serif; letter-spacing: -.04em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+/* The ordinal is the artwork's focal point, not just a larger copy of the card title. */
+.practice-full-banner-labels > .practice-banner-number {
+  display: inline-flex; justify-content: center; align-items: baseline;
+  gap: 10px; margin-top: 19px; white-space: nowrap; overflow: visible;
+  max-width: calc(100% - 84px);
+}
+.practice-banner-test-word {
+  font: 850 clamp(18px, 2.2vw, 22px)/1 var(--sans, system-ui); letter-spacing: .12em;
+  text-transform: uppercase;
+  transform: translateY(-.06em);
+}
+.practice-banner-test-number {
+  font: 600 clamp(53px, 6vw, 76px)/.82 Georgia, 'Times New Roman', serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -.08em;
+  padding-right: .09em;
+}
+.practice-card .practice-full-banner .thumbnail-share { inset: auto 10px 10px auto; }
+.practice-card .practice-full-banner .thumbnail-share .share-message { top: auto; bottom: calc(100% + 4px); }
+@media(max-width: 640px) {
+  .student-surface .practice-card-grid .practice-card.practice-card-full { grid-template-columns: minmax(0,1fr); }
+  .student-surface .practice-card .practice-full-banner { min-height: 115px; }
+  .student-surface .practice-card .practice-full-banner .thumbnail-share { display: block; }
+}
