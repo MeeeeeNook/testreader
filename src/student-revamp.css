@@ -98,10 +98,12 @@
 .student-surface .new-home .mesh-hero h1{font:750 clamp(28px,6.4vw,44px)/1.12 var(--sans)!important;letter-spacing:-.025em;margin:10px 0 10px!important}
 .student-surface .new-home .mesh-hero p{font-size:16px!important;line-height:1.55;color:var(--sv-muted)!important;margin:0 0 18px!important}
 .student-surface .new-home .hero-label{display:inline-block;padding:0!important;border:0!important;background:none!important;font:700 12px/1 var(--sans)!important;letter-spacing:.06em;text-transform:uppercase;color:var(--sv-accent)!important}
-.student-surface .new-home .portal-actions{display:flex!important;flex-wrap:wrap;gap:10px;justify-content:flex-start!important;width:100%}
-.student-surface .new-home .portal-actions button{flex:1 1 200px;max-width:280px}
+.student-surface .new-home .mesh-hero{display:block!important}
+.student-surface .new-home .mesh-hero-content{width:100%;padding:0!important}
+.student-surface .new-home .portal-actions{display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:stretch!important;gap:10px;justify-content:flex-start!important;width:100%;margin:0!important}
+.student-surface .new-home .portal-actions button{flex:1 1 180px!important;width:auto!important;max-width:280px;height:50px;min-height:50px;justify-content:center}
 .student-surface .new-home .mesh-hero small{display:block;margin-top:12px;color:var(--sv-faint)}
-.student-surface .new-home .hero-footnotes{position:static!important;justify-content:flex-start!important;margin-top:16px!important;padding:0!important}
+.student-surface .new-home .hero-footnotes{position:static!important;display:flex;justify-content:flex-start!important;gap:16px;margin-top:14px!important;padding:0!important;border:0!important}
 @media(max-width:640px){
   .student-surface .new-home .mesh-hero{padding:22px 18px!important}
   .student-surface .new-home .portal-actions button{max-width:none}
@@ -157,3 +159,10 @@
 .student-surface .mock-skill-options button.selected,.student-surface .mock-mode-options button.selected{border-color:var(--sv-accent)!important;background:var(--sv-soft)!important}
 .student-surface .mock-builder em{font-style:normal}
 .student-surface .mock-builder :is(.mock-passage-number,.mock-slot-number){font-family:var(--sans)!important;font-style:normal!important}
+.student-surface .mock-passage-card{background:var(--sv-bg)!important;border:1px solid var(--sv-line)!important;border-radius:12px!important;box-shadow:none!important}
+.student-surface .mock-passage-heading>span{font:700 13px/1 var(--sans)!important;font-style:normal!important;color:var(--sv-accent)!important}
+.student-surface .mock-passage-heading small{font:700 11px/1.3 var(--sans)!important;letter-spacing:.06em;color:var(--sv-faint)!important}
+.student-surface .mock-passage-heading h3{font:650 17px/1.35 var(--sans)!important;color:var(--sv-ink)!important}
+.student-surface .mock-summary h2{font:700 22px/1.25 var(--sans)!important}
+.student-surface .mock-summary-icon{display:none!important}
+.student-surface .mock-skill-options strong,.student-surface .mock-mode-options strong{font:600 15px/1.25 var(--sans)!important;color:var(--sv-ink)}
