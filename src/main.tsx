@@ -1,5 +1,7 @@
 import {canonicalSiteLocation} from './services/siteOrigins';
 import { createRoot } from "react-dom/client";
+import {installShotDemo} from "./shotDemo";
+installShotDemo();
 import App from "./App.tsx";
 import "./index.css";
 

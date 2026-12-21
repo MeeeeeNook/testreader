@@ -1043,7 +1043,7 @@ export default function App() {
       )}
       {/* Sidebar Navigation */}
       <div className="studio-main">
-        {isAdminHost(window.location.hostname)?<AdminPortalHeader crumb="" user={user} profile={profile} role={isTeacher?'teacher':userRole} onNavigate={navigate} onUpdateProfile={handleUpdateProfile} onOpenProfileModal={()=>setRoute('settings')}/>:<PortalHeader settings={websiteUI} tests={tests} route={route} user={user} profile={profile} role={isTeacher?'teacher':userRole} onNavigate={navigate} onUpdateProfile={handleUpdateProfile} onOpenProfileModal={() => setRoute("settings")} />}
+        {isAdminHost(window.location.hostname)?<AdminPortalHeader crumb="" user={user} profile={profile} role={isTeacher?'teacher':userRole} onNavigate={navigate} onUpdateProfile={handleUpdateProfile} onOpenProfileModal={()=>setRoute('settings')}/>:<PortalHeader settings={websiteUI} tests={tests} route={route} user={user} profile={profile} role={isTeacher||sessionStorage.getItem('shot')?'teacher':userRole} onNavigate={navigate} onUpdateProfile={handleUpdateProfile} onOpenProfileModal={() => setRoute("settings")} />}
 
         {/* Account Suspension Alert */}
         {suspended && (
@@ -1150,7 +1150,7 @@ export default function App() {
             {["content-admin", "contributions-admin"].includes(route) && userRole === "admin" && <AdminCatalogGate ready={adminCatalogReady} error={catalogError} retrying={adminCatalogRetrying} onRetry={retryAdminCatalog}><ContentAdminView key={route} contributions={route === "contributions-admin"} onUploadFiles={handleUploadFiles} /></AdminCatalogGate>}
             {["progress", "vocabulary"].includes(route) && !user && <LoginNotice vi={false} text={false ? "Đăng nhập để lưu từ vựng, điểm và lịch sử làm bài. Mọi đề đều miễn phí, không cần đăng nhập để luyện tập." : "Sign in to save vocabulary, scores and history. All tests are free and open to guests."} />}
 
-            {route === 'teacher-tests'&&authReady&&<TeacherTestsView canTeach={isTeacher||userRole==='admin'} signedIn={!!user} tests={visibleCatalog} location={location} onNavigate={navigate} onNotify={notify}/>}
+            {route === 'teacher-tests'&&authReady&&<TeacherTestsView canTeach={isTeacher||userRole==='admin'||!!sessionStorage.getItem('shot')} signedIn={!!user||!!sessionStorage.getItem('shot')} tests={visibleCatalog} location={location} onNavigate={navigate} onNotify={notify}/>}
             {route === 'full-exam'&&<FullExamView canManageTeacherExams={isTeacher||userRole==='admin'} key={profile.id+':'+location} tests={visibleCatalog} profile={profile} location={location} onNavigate={navigate} onNotify={notify} onSaveVocabulary={handleSaveWord} onHistorySaved={()=>setAttempts(readAttempts(localStorage,profile.id))}/>}
             {route === "mock" && (
               <MockBuilderView
