@@ -1,5 +1,6 @@
 // ONLY the digest and target IDs are committed. The owner chooses the exact reviewed local JSON in Studio.
 import {structuralMapHash as sha} from './listeningStructuralMaps';
+import {intrinsicListeningLabelPins} from './listeningIntrinsicLabelPins';
 export const skydivePacketLimit=150_000;
 const digest='4848d262422c37d370d862ec749c10cfd946b48139f4f56ebf55a1c2a2cb9dab';
 const targetParts:Record<string,string[]>={
@@ -26,12 +27,12 @@ export type SkydiveTestSpec={testId:string;revision:number;parts:PartSpec[]};
 export async function loadSkydivePacket(raw:string){
  if(new TextEncoder().encode(raw).length>skydivePacketLimit)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const hash=await sha(raw),matching=hash===matchingLabelDigest;
+ const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic;
  if(hash!==digest&&!matching)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const targets=matching?matchingTargets:targetParts;
+ const targets=intrinsic??(matching?matchingTargets:targetParts);
  const packet=JSON.parse(raw) as {version:string;tests:SkydiveTestSpec[]};
- if(packet.version!==(matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
+ if(packet.version!==(intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
    new Set(packet.tests.map(t=>t.testId)).size!==packet.tests.length||packet.tests.some(t=>
     !Object.hasOwn(targets,t.testId)||JSON.stringify(t.parts.map(p=>p.sectionId))!==JSON.stringify(targets[t.testId])||
     !Number.isSafeInteger(t.revision)||t.revision<=0||

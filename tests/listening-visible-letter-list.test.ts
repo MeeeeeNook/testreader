@@ -20,3 +20,14 @@ test('literal lettered paragraphs survive the actual sanitizer, while an HTML li
   dom.window.close();
  }
 });
+
+test('three separately reviewed intrinsic label waves pin 22 distinct tests and 24 unique sections',async()=>{
+ const {intrinsicListeningLabelPins}=await import('../src/services/listeningIntrinsicLabelPins');
+ const groups=Object.entries(intrinsicListeningLabelPins);
+ assert.equal(groups.length,3);
+ assert.ok(groups.every(([digest,scope])=>/^[0-9a-f]{64}$/.test(digest)&&Object.keys(scope).length>=7&&Object.keys(scope).length<=8));
+ const ids=groups.flatMap(([,scope])=>Object.keys(scope));
+ assert.equal(ids.length,22);assert.equal(new Set(ids).size,22);
+ const parts=groups.flatMap(([,scope])=>Object.values(scope).flat());
+ assert.equal(parts.length,24);assert.ok(parts.every(p=>/^p[123]$/.test(p)));
+});
