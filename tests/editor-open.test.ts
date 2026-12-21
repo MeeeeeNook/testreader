@@ -22,3 +22,57 @@ test('a rendering error shows the exact test and diagnostic instead of a blank p
  function Broken():React.ReactNode{throw Error('Question controls could not initialize')}
  try{await act(async()=>root.render(React.createElement(EditorErrorBoundary,{testId:'vol9-test5',title:'Vol 9 Test 5',onBack:()=>{},children:React.createElement(Broken)})));assert.match(document.body.textContent!,/Could not open this editor/);assert.match(document.body.textContent!,/Vol 9 Test 5/);assert.match(document.body.textContent!,/vol9-test5/);assert.match(document.body.textContent!,/Question controls could not initialize/);assert.ok(document.querySelector('[role="alert"]'))}finally{await act(async()=>root.unmount());dom.window.close();console.error=previous}
 });
+
+test('switching between Reading passages remounts both editors without losing unsaved changes', async () => {
+ const dom = environment();
+ const {TestEditorView} = await import('../src/components/TestEditorView');
+ const root = createRoot(document.getElementById('root')!);
+ const titles = ['Migration', 'Urban Transport', 'Yawning'];
+ const editTest: any = {
+  id:'reading-sections', schemaVersion:1, title:'Forecast Reading Test 12', skill:'reading',
+  source:'Forecast Reading Q2', access:'free', status:'published', duration:60, createdAt:1, updatedAt:1,
+  parts:titles.map((title,index)=>({
+   id:'p'+index, title, passageHtml:'<h2>'+title+'</h2><p>Passage content '+index+'</p>',
+   questionHtml:'<p>Questions for '+title+' <span data-slot="s0"></span></p>'+
+    (index===2?'<table><tr><td><p>Classification table</p></td></tr></table>':''),
+   slots:{s0:{id:'s0',numbers:[index+1],type:'text',label:'',options:[]}},
+   questions:[{number:index+1,kind:'fill_blank',answer:'example'}],
+  })),
+ };
+ const saved:any[]=[];
+ const click=async(label:string)=>{
+  const button=[...document.querySelectorAll('button')].find(b=>b.textContent?.trim()===label);
+  assert.ok(button,label);
+  await act(async()=>button.click());
+ };
+ const editor=(label:string)=>document.querySelector<HTMLElement>('.document-editor-content[aria-label="'+label+'"]') as HTMLElement & {editor:{commands:{insertContent:(content:string)=>boolean}}};
+ try{
+  await act(async()=>root.render(React.createElement(EditorErrorBoundary,{
+   testId:editTest.id, title:editTest.title, onBack:()=>{},
+   children:React.createElement(TestEditorView,{test:editTest,onSave:async (next)=>{saved.push(next)},onPreview:()=>{},onClose:()=>{},onNotify:()=>{}}),
+  })));
+  const first = editor('Reading passage');
+  assert.match(first.textContent || '', /Migration/);
+  await act(async()=>{first.editor.commands.insertContent('Preserve first edit ');});
+  await click('3. Yawning');
+  assert.doesNotMatch(document.body.textContent || '', /Could not open this editor|reading 'cached'/);
+  assert.notEqual(editor('Reading passage'), first);
+  assert.match(editor('Reading passage').textContent || '', /Yawning/);
+  assert.match(editor('Questions').textContent || '', /Classification table/);
+  await act(async()=>{editor('Questions').editor.commands.insertContent('Preserve third edit ');});
+  await click('2. Urban Transport');
+  assert.match(editor('Reading passage').textContent || '', /Urban Transport/);
+  await click('1. Migration');
+  assert.match(editor('Reading passage').textContent || '', /Preserve first edit/);
+  await click('3. Yawning');
+  assert.match(editor('Questions').textContent || '', /Preserve third edit/);
+  await click('Save Draft');
+  assert.equal(saved.length, 1);
+  assert.match(saved[0].parts[0].passageHtml,/Preserve first edit/);
+  assert.doesNotMatch(saved[0].parts[1].passageHtml,/Preserve (?:first|third) edit/);
+  assert.match(saved[0].parts[2].questionHtml,/Preserve third edit/);
+ } finally {
+  await act(async()=>root.unmount());
+  dom.window.close();
+ }
+});
