@@ -4,7 +4,7 @@ import React,{act} from 'react';
 import {JSDOM} from 'jsdom';
 import {ListeningAudio} from '../src/components/ListeningAudio';
 import {listeningTracks} from '../src/services/listening';
-import {listeningClipEnd,listeningPartJumps,listeningMiniClip,listeningSeekTime,locateListeningPosition,wholeListeningTimeline} from '../src/services/listeningTimeline';
+import {learnerListeningPlaybackParts,listeningClipEnd,listeningPartJumps,listeningMiniClip,listeningSeekTime,locateListeningPosition,wholeListeningTimeline} from '../src/services/listeningTimeline';
 import type {EditablePart} from '../src/types';
 
 const bounds=[100,140,160,200];
@@ -118,5 +118,50 @@ test('touch clicks can double-tap without adding a third seek, and focus is kept
   await tap();assert.equal(h.audio().currentTime,55);
   await tap();await h.event(forward,'dblclick');assert.equal(h.audio().currentTime,65);
   await h.click(h.query('Back 5 seconds'),0);assert.equal(h.audio().currentTime,60);
+ }finally{await h.close()}
+});
+
+const volTestId='test_029e7620-f44a-4241-a7ff-c3de138f9cb8';
+const volSource='https://pub-1a6e1069d8aa4ec9a74f261b176b5489.r2.dev/audio/208427bee94007dd18e6d5d12ca426d8a8d47449fb94b7e1a61428bb3da35387.mp3';
+const volPart={...parts[3],audio:volSource,audioEnd:0,audioStart:0};
+const volPractice={skill:'listening' as const,sourceTestId:volTestId,sectionIds:['p3'],parts:[volPart]};
+test('paper transfer tail cap only applies to the exact standalone recording in learner practice',()=>{
+ const capped=learnerListeningPlaybackParts(volPractice,true);
+ assert.equal(capped[0].audioEnd,374.5);
+ assert.equal(capped[0].audio,volSource);
+ assert.equal(volPart.audioEnd,0);
+ assert.equal(learnerListeningPlaybackParts(volPractice,false),volPractice.parts);
+ for(const alternate of [
+  {...volPractice,sourceTestId:'different'},
+  {...volPractice,sourceTestId:undefined,sectionIds:undefined,parts:[...parts.slice(0,3),volPart]},
+  {...volPractice,parts:[...parts.slice(0,3),volPart]},
+  {...volPractice,sectionIds:['p0'],parts:[{...volPart,id:'p0'}]},
+  {...volPractice,parts:[{...volPart,audio:volSource.replace('.mp3','_replacement.mp3')}]},
+  {...volPractice,parts:[{...volPart,audioStart:1}]},
+  {...volPractice,parts:[{...volPart,audioEnd:350}]},
+  {...volPractice,sourceSections:[{testId:volTestId,sectionId:'p3'}]},
+ ])assert.equal(learnerListeningPlaybackParts(alternate,true),alternate.parts);
+});
+test('actual learner audio player starts, seeks, stops and replays within the capped recording',async()=>{
+ const h=await mount(learnerListeningPlaybackParts(volPractice,true));
+ try{
+  await h.render();await h.event(h.audio(),'loadedmetadata');
+  const timeline=h.query('Recording position');
+  assert.equal(h.audio().src,volSource);
+  assert.equal(timeline.getAttribute('max'),'374.5');
+  assert.equal(h.audio().currentTime,0);
+  await h.click(h.query('Play recording'),0);
+  await h.time(373);
+  assert.equal(h.audio().paused,false);
+  await h.time(374.5);
+  assert.equal(h.audio().paused,true);
+  await h.click(h.query('Play recording'),0);
+  assert.equal(h.audio().currentTime,0);
+  await h.time(372);
+  await h.key(timeline,'ArrowRight');
+  assert.equal(h.audio().currentTime,374.5);
+  assert.equal(h.audio().paused,true);
+  await h.key(timeline,'ArrowLeft');
+  assert.equal(h.audio().currentTime,369.5);
  }finally{await h.close()}
 });

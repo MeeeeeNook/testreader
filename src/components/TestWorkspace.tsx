@@ -24,7 +24,7 @@ import { passageTitle } from "../services/passageTitle";
 import { ConfirmActionDialog } from "./ConfirmActionDialog";
 import { createId } from "../services/ids";
 import { assessmentRequest } from "../services/assessmentClient";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   EditableTest,
   EditablePart,
@@ -42,6 +42,7 @@ import { saveAttempt } from "../services/localHistory.js";
 import { auth } from "../firebase";
 import { firestoreAdapter } from "../services/firestoreAdapter";
 import { scoreTest, estimatedBand } from "../services/scoring";
+import {learnerListeningPlaybackParts} from "../services/listeningTimeline";
 import { assessmentTextFormats } from "../services/structuredAnswers";
 
 interface TestWorkspaceProps {
@@ -112,6 +113,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
   onNotify,
 }) => {
   const [volume,setVolume]=useState(.8),[audioSpeed,setAudioSpeed]=useState(4);
+  const listeningPlaybackParts=useMemo(()=>learnerListeningPlaybackParts(test,mode==='practice'&&!initialSolution&&!initialAttempt&&!isPreview&&!onStageComplete),[test,mode,initialSolution,initialAttempt,isPreview,onStageComplete]);
   const [dictionaryWord,setDictionaryWord]=useState<string|null>(null);
   const [dictionaryContext,setDictionaryContext]=useState(''),[dictionarySaveIntent,setDictionarySaveIntent]=useState(false);
   const [translationText,setTranslationText]=useState('');
@@ -846,7 +848,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
           </div>
         )}
         {audioProgress}
-        {test.skill==='listening'&&<ListeningAudio key={sessionId} parts={test.parts} sources={audioSources} stopSignal={audioStop} disabled={submitting||!audioReady} volume={volume} speedIndex={audioSpeed} onSpeedChange={setAudioSpeed} bufferedOnly exam={mode==='exam'&&!scored&&!initialSolution}/>}
+        {test.skill==='listening'&&<ListeningAudio key={sessionId} parts={listeningPlaybackParts} sources={audioSources} stopSignal={audioStop} disabled={submitting||!audioReady} volume={volume} speedIndex={audioSpeed} onSpeedChange={setAudioSpeed} bufferedOnly exam={mode==='exam'&&!scored&&!initialSolution}/>}
 
         {scored&&<section className="solution-score-banner"><div><small>{initialSolution&&!scoreResult?'SOLUTION GUIDE':'TEST COMPLETE'}</small><strong>{scoreResult?scoreResult.correct+' / '+scoreResult.gradable+' correct':'Answers and explanations'}</strong>{approxBand!==null&&<span>IELTS {test.skill==='listening'?'Listening':'Reading'} · Estimated band {approxBand.toFixed(1)}</span>}</div><div className="studio-actions"><button className="quiet-button" aria-pressed={showAnswers} onClick={()=>void toggleReview('answers')}>Answers {showAnswers?'on':'off'}</button><button className="quiet-button" aria-pressed={showExplanations} onClick={()=>void toggleReview('explanations')}>Explanations {showExplanations?'on':'off'}</button><button className="studio-secondary" onClick={()=>setShowAnswerSheet(true)}>Answer sheet</button></div></section>}
 

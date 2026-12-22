@@ -1,4 +1,4 @@
-import type {EditablePart} from '../types';
+import type {EditablePart,EditableTest} from '../types';
 import type {ListeningTrack} from './listening';
 
 type Clip=Pick<ListeningTrack,'start'|'end'>;
@@ -53,4 +53,17 @@ export function listeningMiniClip(part:EditablePart,full:EditablePart[]):Editabl
  const next=following[0]?.audioStart;
  if(!duplicates&&typeof next==='number'&&Number.isFinite(next)&&next>start)return {...part,audioEnd:next};
  return duplicates||following.length?{...part,audioUnboundedShared:true}:part;
+}
+
+const vol1Test1 = 'test_029e7620-f44a-4241-a7ff-c3de138f9cb8';
+const vol1Test1Part4Audio = 'https://pub-1a6e1069d8aa4ec9a74f261b176b5489.r2.dev/audio/208427bee94007dd18e6d5d12ca426d8a8d47449fb94b7e1a61428bb3da35387.mp3';
+
+// Keep the normal check-your-answers pause; stop before the 06:14.8
+// paper answer-transfer announcement. Playback only: never change the saved part.
+export function learnerListeningPlaybackParts(test:Pick<EditableTest,'skill'|'sourceTestId'|'sectionIds'|'sourceSections'|'parts'>,standalonePractice:boolean):EditablePart[] {
+ const part=test.parts[0];
+ if(!standalonePractice||test.skill!=='listening'||test.sourceTestId!==vol1Test1||test.sectionIds?.length!==1
+  ||test.sectionIds[0]!=='p3'||test.sourceSections?.length||test.parts.length!==1||part?.id!=='p3'
+  ||part.audio!==vol1Test1Part4Audio||part.audioUnboundedShared||(part.audioStart??0)!==0||(part.audioEnd??0)!==0)return test.parts;
+ return [{...part,audioEnd:374.5}];
 }
