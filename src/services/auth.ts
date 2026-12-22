@@ -161,6 +161,7 @@ async function handleUserSync(user: User | null) {
       role,
       loading: false,
       suspended: false,
+      teacher: false,
     };
   }
 

@@ -32,6 +32,9 @@ test('teacher tests page lists tests first, has a new-test form, and explains it
   const student = renderToStaticMarkup(React.createElement(TeacherTestsView, {...props, canTeach: false, signedIn: true}));
   assert.match(student, /This page is for teachers/);
   assert.doesNotMatch(student, /Create student link|Your tests/);
+  const checking = renderToStaticMarkup(React.createElement(TeacherTestsView, {...props, canTeach: false, checking: true, signedIn: true}));
+  assert.match(checking, /Checking your teacher account/);
+  assert.doesNotMatch(checking, /not a teacher account/);
   const guest = renderToStaticMarkup(React.createElement(TeacherTestsView, {...props, canTeach: false, signedIn: false}));
   assert.match(guest, /href="\/sign-in\?next=%2Fteacher-tests"/);
 });

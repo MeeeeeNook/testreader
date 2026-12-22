@@ -258,6 +258,7 @@
 .teacher-tests-notice{display:flex;flex-wrap:wrap;align-items:center;gap:1rem}
 .teacher-tests-notice>div{flex:1 1 16rem}
 .teacher-tests-notice h2,.teacher-tests-notice p{margin:0}
+.teacher-tests-checking{margin:1.5rem 0;color:#5b6b66}
 .teacher-tests-notice a,.teacher-section-head a,.teacher-empty a{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;text-decoration:none}
 .teacher-tests-link{display:flex;align-items:center;gap:.9rem;margin-top:1rem;min-height:56px;text-decoration:none;color:inherit}
 .teacher-tests-link>span{flex:1;display:grid;gap:.15rem}
