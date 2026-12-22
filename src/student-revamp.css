@@ -378,7 +378,7 @@
 /* Teacher option: full screen required. The test is blurred and unusable until full screen is on. */
 .fullscreen-locked>:not(.fullscreen-gate-card){filter:blur(12px);pointer-events:none;user-select:none;-webkit-user-select:none}
 .fullscreen-gate-card{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.85rem;padding:1.5rem;text-align:center;background:rgba(244,246,244,.72);color:#17251f}
-.fullscreen-gate-card svg{color:#1f6b55}
+.fullscreen-gate-card>svg{color:#1f6b55}
 .fullscreen-gate-card h2{margin:0;font-size:1.35rem}
 .fullscreen-gate-card p{margin:0;max-width:26rem;line-height:1.5}
 .fullscreen-gate-card .studio-primary{min-height:52px;padding:0 1.5rem;font-size:1.05rem;display:inline-flex;align-items:center;gap:.5rem}
