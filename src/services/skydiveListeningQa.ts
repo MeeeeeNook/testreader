@@ -3,6 +3,8 @@ import {structuralMapHash as sha} from './listeningStructuralMaps';
 import {intrinsicListeningLabelPins} from './listeningIntrinsicLabelPins';
 import {questionFamily} from './portal';
 import {exactLayoutNextTargets,planExactLayoutNext} from './listeningExactLayoutNext';
+import {exactLayoutWave2Targets,planExactLayoutWave2} from './listeningExactLayoutWave2';
+import {exactLayoutWave2Digest} from './listeningExactLayoutWave2Pin';
 import {exactLayoutNextDigest} from './listeningExactLayoutNextPin';
 import {moveQ3Test12TranscriptSentence} from './q3Test12TranscriptMove';
 export const skydivePacketLimit=150_000;
@@ -50,20 +52,22 @@ type PartSpec={
  transcript?:{beforeSha:string;after:string;audioWindow?:{start:number;end:number}}; keyEdit?:{number:number;before:string;after:string};
  matching?:MatchingConversion;
  layoutNext?:{transcriptSha:string;audioWindow:[number,number]};
+ layoutWave2?:{transcriptSha:string;audioWindow:[number,number]};
 };
 export type SkydiveTestSpec={testId:string;revision:number;parts:PartSpec[]};
 export async function loadSkydivePacket(raw:string){
  if(new TextEncoder().encode(raw).length>skydivePacketLimit)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest,q3Test6=hash===q3Test6MatchingDigest,vol1T458=hash===vol1T458LayoutDigest,layoutNext=hash===exactLayoutNextDigest;
- if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript&&!q3Test6&&!vol1T458&&!layoutNext)
+ const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest,q3Test6=hash===q3Test6MatchingDigest,vol1T458=hash===vol1T458LayoutDigest,layoutNext=hash===exactLayoutNextDigest,layoutWave2=hash===exactLayoutWave2Digest;
+ if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript&&!q3Test6&&!vol1T458&&!layoutNext&&!layoutWave2)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const targets=layoutNext?exactLayoutNextTargets:vol1T458?vol1T458LayoutTargets:q3Test6?q3Test6MatchingTargets:verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
+ const targets=layoutWave2?exactLayoutWave2Targets:layoutNext?exactLayoutNextTargets:vol1T458?vol1T458LayoutTargets:q3Test6?q3Test6MatchingTargets:verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
  const packet=JSON.parse(raw) as {version:string;tests:SkydiveTestSpec[]};
- if(packet.version!==(layoutNext?'listening-exact-layout-next-v1':vol1T458?'listening-vol1-t4t5t8-exact-layout-v1':q3Test6?'listening-q3-test6-matching-v1':verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
+ if(packet.version!==(layoutWave2?'listening-exact-layout-wave2-v1':layoutNext?'listening-exact-layout-next-v1':vol1T458?'listening-vol1-t4t5t8-exact-layout-v1':q3Test6?'listening-q3-test6-matching-v1':verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
    new Set(packet.tests.map(t=>t.testId)).size!==packet.tests.length||packet.tests.some(t=>
     !Object.hasOwn(targets,t.testId)||JSON.stringify(t.parts.map(p=>p.sectionId))!==JSON.stringify(targets[t.testId])||
     !Number.isSafeInteger(t.revision)||t.revision<=0||
+    (layoutWave2?t.parts.some(p=>!p.layoutWave2||p.layoutNext||p.questionHtml!==undefined||p.slotOptions||p.transcript||p.keyEdit||p.matching):t.parts.some(p=>p.layoutWave2!==undefined))||
     (layoutNext?t.parts.some(p=>!p.layoutNext||p.questionHtml!==undefined||p.slotOptions||p.transcript||p.keyEdit||p.matching):t.parts.some(p=>p.layoutNext!==undefined))||
     (matching&&t.parts.some(p=>typeof p.questionHtml!=='string'||p.transcript||p.keyEdit||p.slotOptions))||
     ((vol7||q3Test6)?t.parts.some(p=>!p.matching||p.transcript||p.keyEdit||p.slotOptions||(q3Test6&&typeof p.questionHtml!=='string')):t.parts.some(p=>p.matching))||
@@ -152,6 +156,12 @@ export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<
  if(keyData?.testId!==spec.testId||!keyData.keys)throw Error('The exact private key document does not match.');
  const sections:Record<string,Record<string,unknown>>={},privateWrites:Record<string,unknown>={};
  let sectionSummaries:any[]|undefined;
+ const layoutWave2=spec.parts.some(p=>p.layoutWave2!==undefined);
+ if(layoutWave2&&(!Object.hasOwn(exactLayoutWave2Targets,spec.testId)||
+  JSON.stringify(spec.parts.map(p=>p.sectionId))!==JSON.stringify(exactLayoutWave2Targets[spec.testId])||
+  spec.parts.some(p=>!p.layoutWave2||p.layoutNext||p.questionHtml!==undefined||p.slotOptions||p.transcript||p.keyEdit||p.matching||
+   Object.keys(p.layoutWave2).sort().join(',')!=='audioWindow,transcriptSha')))
+  throw Error('Exact second layout repair requires every target part with no other edits.');
  const layoutNext=spec.parts.some(p=>p.layoutNext!==undefined);
  if(layoutNext&&(!Object.hasOwn(exactLayoutNextTargets,spec.testId)||
   JSON.stringify(spec.parts.map(p=>p.sectionId))!==JSON.stringify(exactLayoutNextTargets[spec.testId])||
@@ -187,6 +197,17 @@ export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<
    return [String(number),[key.answer,key.missing===true]];
   }));
   if(await sha(canonical(checks))!==p.keysSha)throw Error('Private answers changed in '+p.sectionId+'.');
+  if(layoutWave2){
+   const evidence=p.layoutWave2!,window=evidence.audioWindow,transcript=keyData.transcripts?.[p.sectionId];
+   if(!Array.isArray(window)||window.length!==2||window.some(x=>!Number.isFinite(x)||x<0)||
+      (window[1]!==0&&window[1]<=window[0])||(part.audioStart??0)!==window[0]||(part.audioEnd??0)!==window[1]||
+      typeof transcript!=='string'||!transcript.trim()||await sha(transcript)!==evidence.transcriptSha)
+    throw Error('Exact second layout repair recording window or transcript changed.');
+   const plan=planExactLayoutWave2(spec.testId,p.sectionId,part,keyData);
+   if(Object.keys(plan.publicWrites).length)sections[p.sectionId]=plan.publicWrites;
+   Object.assign(privateWrites,plan.privateWrites);
+   continue;
+  }
   if(layoutNext){
    const evidence=p.layoutNext!,window=evidence.audioWindow,transcript=keyData.transcripts?.[p.sectionId];
    if(!Array.isArray(window)||window.length!==2||window.some(x=>!Number.isFinite(x)||x<0)||
