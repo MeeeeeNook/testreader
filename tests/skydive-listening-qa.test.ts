@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {loadSkydivePacket,reviewSkydiveTest,safeReviewedTranscript,moveVol9Test2TranscriptSentences,skydivePacketLimit} from '../src/services/skydiveListeningQa';
+import {loadSkydivePacket,reviewSkydiveTest,safeReviewedTranscript,moveVol9Test2TranscriptSentences,rewriteQ3Test6MatchingBank,skydivePacketLimit} from '../src/services/skydiveListeningQa';
 import {structuralMapHash as sha} from '../src/services/listeningStructuralMaps';
 import {q3Test12TranscriptMove as moveFixture} from '../src/services/q3Test12TranscriptMove';
 test('only the pinned local file is valid; arbitrary data and oversized content fail',async()=>{
@@ -86,4 +86,34 @@ test('VOL9 duplicate misplaced sentence must move atomically between exact adjac
  await assert.rejects(reviewSkydiveTest({...spec,parts:[spec.parts[0]]},meta,parts,keys),/paired transcript/);
  await assert.rejects(reviewSkydiveTest({...spec,parts:[spec.parts[0],{...spec.parts[1],transcript:{...spec.parts[1].transcript,after:p2}}]},meta,parts,keys),/paired transcript/);
  await assert.rejects(reviewSkydiveTest(spec,meta,new Map([['p1',{...s1,audio:'/other.mp3'}],['p2',s2]]),keys),/recording evidence/);
+});
+
+test('Q3 Test 6 requires both exact letter banks and keeps all existing answer values',async()=>{
+ const id='test_58f621e6-96da-4170-a273-58944eac6ab9';
+ const canonical=(value:any):string=>Array.isArray(value)?'['+value.map(canonical).join(',')+']':value&&typeof value==='object'?'{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}':JSON.stringify(value);
+ const parts=new Map<string,any>(),keyRows:Record<number,any>={},summaries:any[]=[];
+ const specs=await Promise.all([{part:'p0',index:0,first:1,slotOffset:0,count:4},{part:'p2',index:2,first:25,slotOffset:4,count:8}].map(async config=>{
+  const {part,index,first,slotOffset,count}=config,options=Array.from({length:count},(_,i)=>({value:String.fromCharCode(65+i),label:String.fromCharCode(65+i)+' - Example '+i}));
+  const rows=Array.from({length:6},(_,i)=>({number:first+i,slotId:'s'+(slotOffset+i),before:options[i%count].value,after:options[i%count].value}));
+  const slots=Object.fromEntries(rows.map(r=>[r.slotId,{id:r.slotId,numbers:[r.number],type:'text',label:'',options:[]}]));
+  const questions=rows.map(r=>({number:r.number,kind:'fill_blank',missing:false}));
+  const html='<p>Keep before</p><ol>\n'+options.map((o,i)=>'<li><span style="font-size: 22px;">&nbsp;Example '+i+'&nbsp;</span></li>').join('\n')+'</ol><p>Keep after</p>'+rows.map(r=>'<span data-slot="'+r.slotId+'"></span>').join('');
+  for(const row of rows)keyRows[row.number]={answer:row.before,kind:'fill_blank',missing:false,explanationHtml:'do not change'};
+  const section={id:part,testId:id,title:part,index,questionHtml:html,slots,questions,audio:'/keep.mp3'};
+  parts.set(part,section);summaries.push({id:part,index,title:part,questions:6,kinds:['summary']});
+  const after=rewriteQ3Test6MatchingBank(html,options);
+  assert.ok(after.includes('<strong>A.</strong> &nbsp;Example 0')&&!after.includes('<ol>')&&after.includes('<p>Keep after</p>'));
+  return {sectionId:part,htmlSha:await sha(html),slotsSha:await sha(canonical(slots)),questionsSha:await sha(canonical(questions)),keysSha:await sha(canonical(Object.fromEntries(rows.map(r=>[r.number,[r.before,false]])))),audio:section.audio,changes:[],questionHtml:after,matching:{options,rows}};
+ }));
+ const spec={testId:id,revision:7,parts:specs},meta={id,skill:'listening',status:'published',updatedAt:7,sectionSummaries:summaries},keys={testId:id,keys:keyRows};
+ const plan=await reviewSkydiveTest(spec,meta,parts,keys);
+ assert.equal(Object.keys(plan.privateWrites).length,12);
+ assert.ok(Object.entries(plan.privateWrites).every(([k,v])=>k.endsWith('.kind')&&v==='matching_features'));
+ assert.ok(Object.values(plan.sections).every(p=>Object.keys(p).length===14));
+ assert.ok(Object.values(keyRows).every(k=>k.explanationHtml==='do not change'));
+ await assert.rejects(reviewSkydiveTest({...spec,parts:[specs[0]]},meta,parts,keys),/exact two/);
+ const malformed={...spec,parts:[{...specs[0],questionHtml:specs[0].questionHtml.replace('Keep after','changed')},specs[1]]};
+ await assert.rejects(reviewSkydiveTest(malformed,meta,parts,keys),/exact existing Q3/);
+ const changed={...spec,parts:[{...specs[0],matching:{...specs[0].matching,rows:[{...specs[0].matching.rows[0],after:'B'},...specs[0].matching.rows.slice(1)]}},specs[1]]};
+ await assert.rejects(reviewSkydiveTest(changed,meta,parts,keys),/exact existing Q3/);
 });

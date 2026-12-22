@@ -80,5 +80,7 @@ export function knownListeningFallbackLinks(blocked:ReadonlyArray<{sourceTestId?
   links.push({title:'IELTS Vol 5 Academic Listening Test 4 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-5-academic-listening-test-4/'});
  if(blocked.some(b=>b.sourceTestId==='test_7eabd359-7647-4cbb-83fd-77170ff85237'&&b.position===2))
   links.push({title:'IELTS Vol 2 Academic Listening Test 8 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-2-academic-listening-test-8/'});
+ if(blocked.some(b=>b.sourceTestId==='test_bb17a9c6-b38d-4f19-9e92-bb9db7b0b113'&&b.position===4))
+  links.push({title:'Cambridge IELTS 18 Listening Test 2 · Part 4',url:'https://engnovate.com/ielts-listening-tests/cambridge-ielts-18-academic-listening-test-2/'});
  return links;
 }

@@ -35,3 +35,14 @@ test('only the known-missing Vol 5 Test 4 Part 2 gets its external practice link
  assert.ok(html.includes('href="https://engnovate.com/ielts-listening-tests/ielts-vol-5-academic-listening-test-4/" target="_blank" rel="noopener noreferrer"'));
  assert.doesNotMatch(html,/<(?:iframe|audio|video|img|script)\b|preload|preconnect|\bsrc=/);
 });
+
+test('only the known-wrong Cambridge 18 Test 2 Part 4 offers its exact external practice page',()=>{
+ const sourceTestId='test_bb17a9c6-b38d-4f19-9e92-bb9db7b0b113';
+ assert.deepEqual(knownListeningFallbackLinks([1,2,3].map(position=>({sourceTestId,position}))),[]);
+ const blocked=[{sourceTestId,position:4},{sourceTestId,position:4}];
+ const url='https://engnovate.com/ielts-listening-tests/cambridge-ielts-18-academic-listening-test-2/';
+ assert.deepEqual(knownListeningFallbackLinks(blocked),[{title:'Cambridge IELTS 18 Listening Test 2 · Part 4',url}]);
+ const html=renderToStaticMarkup(React.createElement(KnownListeningFallback,{blocked}));
+ assert.ok(html.includes('href="'+url+'" target="_blank" rel="noopener noreferrer"'));
+ assert.doesNotMatch(html,/<(?:iframe|audio|video|img|script)\b|preload|preconnect|\bsrc=/);
+});

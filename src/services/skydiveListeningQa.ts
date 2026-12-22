@@ -33,6 +33,9 @@ const transcriptRepairTargets:Record<string,string[]>={
  'test_9403d47d-5f0a-4e7a-9e7c-aa8228d8d8ed':['p3'],
  'test_b3f2525b-c9f4-4d43-b2df-5d0f0e410eaa':['p1','p2'],
 };
+const q3Test6MatchingId='test_58f621e6-96da-4170-a273-58944eac6ab9';
+const q3Test6MatchingDigest='7630b37f8808374f5f25d37cd98b67ea717682349c2d83f1b37658f60d52d639';
+const q3Test6MatchingTargets:Record<string,string[]>={[q3Test6MatchingId]:['p0','p2']};
 type MatchingConversion={options:{value:string;label:string}[];rows:{number:number;slotId:string;before:string;after:string}[]};
 type PartSpec={
  sectionId:string; htmlSha:string; slotsSha:string; questionsSha:string; audio:string; keysSha:string;
@@ -44,17 +47,17 @@ export type SkydiveTestSpec={testId:string;revision:number;parts:PartSpec[]};
 export async function loadSkydivePacket(raw:string){
  if(new TextEncoder().encode(raw).length>skydivePacketLimit)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest;
- if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript)
+ const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest,q3Test6=hash===q3Test6MatchingDigest;
+ if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript&&!q3Test6)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const targets=verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
+ const targets=q3Test6?q3Test6MatchingTargets:verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
  const packet=JSON.parse(raw) as {version:string;tests:SkydiveTestSpec[]};
- if(packet.version!==(verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
+ if(packet.version!==(q3Test6?'listening-q3-test6-matching-v1':verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
    new Set(packet.tests.map(t=>t.testId)).size!==packet.tests.length||packet.tests.some(t=>
     !Object.hasOwn(targets,t.testId)||JSON.stringify(t.parts.map(p=>p.sectionId))!==JSON.stringify(targets[t.testId])||
     !Number.isSafeInteger(t.revision)||t.revision<=0||
     (matching&&t.parts.some(p=>typeof p.questionHtml!=='string'||p.transcript||p.keyEdit||p.slotOptions))||
-    (vol7?t.parts.some(p=>!p.matching||p.transcript||p.keyEdit||p.slotOptions):t.parts.some(p=>p.matching))||
+    ((vol7||q3Test6)?t.parts.some(p=>!p.matching||p.transcript||p.keyEdit||p.slotOptions||(q3Test6&&typeof p.questionHtml!=='string')):t.parts.some(p=>p.matching))||
     (verifiedTranscript?t.parts.some(p=>!p.transcript||!p.transcript.audioWindow||p.questionHtml!==undefined||p.slotOptions||p.keyEdit||p.matching):
       t.parts.some(p=>p.transcript?.audioWindow!==undefined))))throw Error('Approved Listening targets do not match.');
  return packet;
@@ -114,12 +117,33 @@ export function moveVol9Test2TranscriptSentences(part2:string,part3:string){
   part3:first.part3.slice(0,end)+' '+sentence+first.part3.slice(end)
  };
 }
+// Literal option letters survive the existing cleanLayout sanitizer; OL type=A does not.
+// Require the exact one simple option bank, verify every label against the same select options, and change nothing else.
+export function rewriteQ3Test6MatchingBank(html:string,options:MatchingConversion['options']){
+ const banks=Array.from(html.matchAll(/<ol>\s*((?:<li><span style="font-size: 22px;">[^<>]+<\/span><\/li>\s*)+)<\/ol>/g));
+ if(banks.length!==1)throw Error('Expected exactly one reviewed numeric option bank.');
+ const bank=banks[0],items=Array.from(bank[1].matchAll(/<li><span style="font-size: 22px;">([^<>]+)<\/span><\/li>/g));
+ if(!Array.isArray(options)||items.length!==options.length||items.length<2||items.length>8)
+  throw Error('Reviewed option bank length changed.');
+ const replacement=items.map((m,i)=>{
+  const letter=String.fromCharCode(65+i),raw=m[1],label=raw.replace(/&nbsp;|&#160;/g,' ').replace(/\s+/g,' ').trim();
+  if(!label||options[i].value!==letter||options[i].label!==letter+' - '+label)
+   throw Error('Exact option bank label changed.');
+  return '<p><span style="font-size: 22px;"><strong>'+letter+'.</strong> '+raw+'</span></p>';
+ }).join('\n');
+ return html.slice(0,bank.index)+replacement+html.slice(bank.index!+bank[0].length);
+}
 export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<string,any>,keyData:any){
  if(meta?.id!==spec.testId||meta.skill!=='listening'||meta.status!=='published'||meta.deletedAt!=null||meta.updatedAt!==spec.revision||!Array.isArray(meta.sectionSummaries))
   throw Error('The published Listening test or reviewed revision changed.');
  if(keyData?.testId!==spec.testId||!keyData.keys)throw Error('The exact private key document does not match.');
  const sections:Record<string,Record<string,unknown>>={},privateWrites:Record<string,unknown>={};
  let sectionSummaries:any[]|undefined;
+ if(spec.testId===q3Test6MatchingId&&spec.parts.some(p=>p.matching)){
+  if(spec.parts.length!==2||spec.parts.map(p=>p.sectionId).join(',')!=='p0,p2'||
+    spec.parts.some(p=>!p.matching||p.transcript||p.slotOptions||p.keyEdit))
+   throw Error('The exact two Q3 Test 6 matching groups are required.');
+ }
  // For the VOL9 copy of the misplaced Iron Age sentence, the reviewed changes must be a complete pair
  // in the same test transaction, using the already tested deterministic move and both live transcripts.
  if(spec.testId==='test_b3f2525b-c9f4-4d43-b2df-5d0f0e410eaa'&&spec.parts.some(p=>p.transcript?.audioWindow)){
@@ -159,6 +183,12 @@ export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<
      options.some((o,i)=>o.value!==String.fromCharCode(65+i)||typeof o.label!=='string'||!o.label.startsWith(o.value+' - ')||!o.label.slice(4).trim())||
      !Array.isArray(rows)||!rows.length||new Set(rows.map(r=>r.number)).size!==rows.length||new Set(rows.map(r=>r.slotId)).size!==rows.length)
     throw Error('Exact matching conversion is invalid.');
+   if(spec.testId===q3Test6MatchingId){
+    const start=p.sectionId==='p0'?1:25,firstSlot=p.sectionId==='p0'?0:4,nOptions=p.sectionId==='p0'?4:8;
+    if(rows.length!==6||options.length!==nOptions||rows.some((r,i)=>r.number!==start+i||r.slotId!=='s'+(firstSlot+i)||r.before!==r.after)||
+      rewriteQ3Test6MatchingBank(part.questionHtml,options)!==p.questionHtml)
+     throw Error('Only the exact existing Q3 letters and matching bank may change controls.');
+   }
    const kinds=new Map<number,string>();
    for(const row of rows){
     const {number,slotId,before,after}=row,slot=part.slots[slotId],qs=part.questions.filter((q:any)=>q.number===number),key=keyData.keys[number];
@@ -171,7 +201,7 @@ export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<
     writes['slots.'+slotId+'.type']='select';
     writes['slots.'+slotId+'.options']=options;
     privateWrites['keys.'+number+'.kind']='matching_features';
-    privateWrites['keys.'+number+'.answer']=after;
+    if(before!==after)privateWrites['keys.'+number+'.answer']=after;
    }
    const updatedQuestions=part.questions.map((q:any)=>kinds.has(q.number)?{...q,kind:kinds.get(q.number)}:q);
    writes.questions=updatedQuestions;
@@ -203,7 +233,7 @@ export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<
   if(p.keyEdit){
    const {number,before,after}=p.keyEdit, key=keyData.keys[number];
    if(key?.answer!==before||key.missing===true)throw Error('Exact answer variant no longer matches.');
-   privateWrites['keys.'+number+'.answer']=after;
+   if(before!==after)privateWrites['keys.'+number+'.answer']=after;
   }
  }
  return {title:typeof meta.title==='string'?meta.title:spec.testId,sections,privateWrites,...(sectionSummaries?{sectionSummaries}:{})};
