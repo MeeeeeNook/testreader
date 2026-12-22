@@ -78,3 +78,20 @@ firebase deploy --only firestore --project gen-lang-client-0464915880
 - Question text, choices, inputs, and passages use the Aa size selector; sessions start at a comfortable 18px minimum.
 
 Browser verification also caught and fixed session-ID generation in preview contexts without `crypto.randomUUID()`. Reset/restart confirmations use visible dialogs; reset is disabled while a submission is in flight.
+
+### Optional Google Translate for selected text
+
+Set a server-only `GOOGLE_TRANSLATE_KEY` environment variable in the IELTS
+Vercel project, with Cloud Translation Basic (v2) enabled and the API key
+restricted to Cloud Translation API. Redeploy after adding the variable.
+Without it, the current MyMemory provider remains available. The learner sees
+which service will receive the selection and must explicitly send the text;
+the dictionary and EN/VI interface are separate. Teacher translation restrictions
+remain unchanged.
+
+Optional server-only character limits: `IELTS_TRANSLATE_MONTHLY_CHARS`
+(default 150,000, maximum 500,000) and `IELTS_TRANSLATE_DAILY_CHARS`
+(default 15,000). The server also caps at 300 Google translation requests/day. Limits are IELTS-only and conservative; also set Google Cloud
+project quotas and monitor billing, especially if another site shares the
+same billing account. Only aggregate counts are retained in the server's
+Firestore budget document; text and API keys do not enter logs or client code.

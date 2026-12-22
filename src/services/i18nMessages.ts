@@ -1792,5 +1792,15 @@ export const VI_MESSAGES:Record<string,string>={
   "Drop an image file to use it as the test cover.": "Thả một tệp ảnh để dùng làm ảnh bìa đề.",
   "Enter mm:ss, such as 08:35.": "Nhập theo định dạng phút:giây, ví dụ 08:35.",
   "Choose audio files up to 150 MB each.": "Chọn tệp âm thanh tối đa 150 MB mỗi tệp.",
-  "Enter a link starting with https:// or mailto:.": "Nhập liên kết bắt đầu bằng https:// hoặc mailto:."
+  "Enter a link starting with https:// or mailto:.": "Nhập liên kết bắt đầu bằng https:// hoặc mailto:.",
+  "Sending this selection shares it with Google Translate, a third-party translation service.": "Gửi phần văn bản đã chọn sẽ chia sẻ nội dung đó với dịch vụ dịch thuật bên thứ ba Google Translate.",
+  "Translation by Google Translate": "Bản dịch từ Google Translate",
+  "Could not check the translation provider.": "Không thể kiểm tra dịch vụ dịch thuật.",
+  "Checking translation provider…": "Đang kiểm tra dịch vụ dịch thuật…",
+  "Translation provider has reached its free quota. Try again later.": "Dịch vụ đã hết hạn mức miễn phí. Hãy thử lại sau.",
+  "Translation has reached the site’s usage limit. Try again later.": "Website đã đạt giới hạn lượt dịch. Hãy thử lại sau.",
+  "Translation quota could not be checked. Please retry.": "Không thể kiểm tra hạn mức dịch. Vui lòng thử lại.",
+  "Google Translate is unavailable. Please retry.": "Google Translate chưa khả dụng. Vui lòng thử lại.",
+  "Translation is unavailable. Please retry.": "Dịch thuật chưa khả dụng. Vui lòng thử lại.",
+  "Select a shorter passage to translate.": "Hãy chọn đoạn văn ngắn hơn để dịch."
 };

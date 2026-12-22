@@ -930,7 +930,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
         </footer>
       </main>
 
-      {translationEnabled&&translationText&&<SelectionTranslation text={translationText} onClose={()=>setTranslationText('')}/>}
+      {translationEnabled&&translationText&&<SelectionTranslation key={translationText} text={translationText} onClose={()=>setTranslationText('')}/>}
       {dictionaryEnabled&&dictionaryWord!==null&&<DictionaryPanel englishOnly={englishOnly} initialWord={dictionaryWord} sourceContext={dictionaryContext} saveIntent={dictionarySaveIntent} onClose={()=>setDictionaryWord(null)} onSave={onSaveVocabulary}/>}
       {showExport&&<ExportDialog test={test} onClose={()=>setShowExport(false)} loadTranscripts={async()=>{if(isPreview)return Object.fromEntries(test.parts.map(p=>[p.id,p.passageHtml]));if(Object.keys(transcripts).length)return transcripts;const data=await assessmentRequest('/api/test-review',{...submissionPayload(),mode:'practice'});setTranscripts(data.transcripts||{});return data.transcripts||{};}} loadKeys={async()=>{if(isPreview)return Object.fromEntries(test.parts.flatMap(p=>p.questions.map(q=>[q.number,q])));const data=await assessmentRequest('/api/test-review',{...submissionPayload(),mode:'practice'});return data.keys||{};}}/>}
       {/* Floating Selection Tools */}
@@ -1157,20 +1157,50 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
 
 
 const translationQuotaMessage='Translation provider has reached its free quota. Try again later.';
+const siteTranslationQuotaMessage='Translation has reached the site’s usage limit. Try again later.';
+type TranslationProvider='google'|'mymemory';
 
 function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
- const {ui:tr}=useUiLocale();
+  const {ui:tr}=useUiLocale();
+  const [provider,setProvider]=useState<TranslationProvider|null>(null);
+  const [providerError,setProviderError]=useState(false);
+  const [providerAttempt,setProviderAttempt]=useState(0);
   const [translation,setTranslation]=useState('');
   const [error,setError]=useState('');
   const [request,setRequest]=useState(0);
   useEffect(()=>{
-    if(!request)return;
+    const controller=new AbortController();
+    setProvider(null);setProviderError(false);
+    // Discover the provider without sending the selected text or using Google.
+    void fetch('/api/translation/provider',{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]),cache:'no-store'})
+      .then(async response=>{
+        if(!response.ok)throw Error();
+        const data=await response.json();
+        if(data.provider!=='google'&&data.provider!=='mymemory')throw Error();
+        if(!controller.signal.aborted)setProvider(data.provider);
+      }).catch(()=>{if(!controller.signal.aborted)setProviderError(true)});
+    return ()=>controller.abort();
+  },[providerAttempt]);
+  useEffect(()=>{
+    if(!request||!provider)return;
     const controller=new AbortController();
     setTranslation('');setError('');
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
     async function translate(){
       if(new TextEncoder().encode(text).length>500)throw Error('Select a shorter passage to translate.');
+      if(provider==='google'){
+        const response=await fetch('/api/translation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal});
+        const data=await response.json();
+        if(!response.ok){
+          if(response.status===429)throw Error(data.error===siteTranslationQuotaMessage?siteTranslationQuotaMessage:translationQuotaMessage);
+          throw Error(data.error==='Translation quota could not be checked. Please retry.'?data.error:'Google Translate is unavailable. Please retry.');
+        }
+        if(data.provider!=='google'||typeof data.translation!=='string'||!data.translation.trim())throw Error('Google Translate is unavailable. Please retry.');
+        if(!controller.signal.aborted)setTranslation(data.translation);
+        return;
+      }
       const query=new URLSearchParams({q:text,langpair:'en|vi'});
-      const response=await fetch('https://api.mymemory.translated.net/get?'+query,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])});
+      const response=await fetch('https://api.mymemory.translated.net/get?'+query,{credentials:'omit',referrerPolicy:'no-referrer',signal});
       if(response.status===429)throw Error(translationQuotaMessage);
       if(!response.ok)throw Error('Translation is unavailable. Please retry.');
       const data=await response.json();
@@ -1178,13 +1208,13 @@ function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
       if(Number(data.responseStatus)!==200||typeof data.responseData?.translatedText!=='string'||!data.responseData.translatedText.trim())throw Error('Translation is unavailable. Please retry.');
       if(!controller.signal.aborted)setTranslation(data.responseData.translatedText);
     }
-    void translate().catch(e=>{if(!controller.signal.aborted)setError(e.message||'Translation is unavailable.');});
+    void translate().catch(e=>{if(!controller.signal.aborted)setError(e.message||'Translation is unavailable. Please retry.');});
     return ()=>controller.abort();
-  },[text,request]);
+  },[text,request,provider]);
   return <Modal label={tr("Vietnamese translation")} className="reading-display-dialog" onClose={onClose}>
     <div className="studio-modal-heading"><h2>{tr("Vietnamese translation")}</h2><button className="quiet-button" onClick={onClose}>{tr("Close")}</button></div>
     <blockquote>{text}</blockquote>
-    {!request?<><p>{tr("Sending this selection shares it with MyMemory, a third-party translation service.")}</p><button className="studio-primary" onClick={()=>setRequest(1)}>{tr("Send for translation")}</button></>:error?<p role="alert">{error} {error!==translationQuotaMessage&&<button className="quiet-button" onClick={()=>setRequest(n=>n+1)}>{tr("Retry")}</button>}</p>:<p role="status" lang={translation?'vi':'en'}>{translation||tr("Translating…")}</p>}
-    <small>{tr("Translation by MyMemory")}</small>
+    {providerError?<p role="alert">{tr("Could not check the translation provider.")} <button className="quiet-button" onClick={()=>setProviderAttempt(n=>n+1)}>{tr("Retry")}</button></p>:!provider?<p role="status">{tr("Checking translation provider…")}</p>:!request?<><p>{tr(provider==='google'?"Sending this selection shares it with Google Translate, a third-party translation service.":"Sending this selection shares it with MyMemory, a third-party translation service.")}</p><button className="studio-primary" onClick={()=>setRequest(1)}>{tr("Send for translation")}</button></>:error?<p role="alert">{tr(error)} {error!==translationQuotaMessage&&error!==siteTranslationQuotaMessage&&<button className="quiet-button" onClick={()=>setRequest(n=>n+1)}>{tr("Retry")}</button>}</p>:<p role="status" lang={translation?'vi':'en'}>{translation||tr("Translating…")}</p>}
+    {provider&&<small>{tr(provider==='google'?"Translation by Google Translate":"Translation by MyMemory")}</small>}
   </Modal>;
 }

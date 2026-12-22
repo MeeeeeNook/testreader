@@ -21,19 +21,21 @@ test('learner practice supports opt-in translation and assigned exams preserve t
     }]});
     const {TestWorkspace}=createRequire(import.meta.url)(output);
     const noop=()=>{};
-    const scenarios=[...([false,true] as const).flatMap(dictionary=>([false,true] as const).map(translation=>({mode:'exam' as const,teacherOptions:{dictionary,translation},dictionary,translation}))),{mode:'practice' as const,teacherOptions:undefined,dictionary:true,translation:true},{mode:'exam' as const,teacherOptions:undefined,dictionary:false,translation:false}];
-    for(const {mode,teacherOptions,dictionary,translation} of scenarios){
+    const scenarios=[...([false,true] as const).flatMap(dictionary=>([false,true] as const).map(translation=>({mode:'exam' as const,teacherOptions:{dictionary,translation},dictionary,translation,provider:'mymemory'}))),{mode:'practice' as const,teacherOptions:undefined,dictionary:true,translation:true,provider:'mymemory'},{mode:'exam' as const,teacherOptions:undefined,dictionary:false,translation:false,provider:'google'},{mode:'practice' as const,teacherOptions:undefined,dictionary:true,translation:true,provider:'google'},{mode:'exam' as const,teacherOptions:{dictionary:false,translation:true},dictionary:false,translation:true,provider:'google'}];
+    for(const {mode,teacherOptions,dictionary,translation,provider} of scenarios){
       const {window}=parseHTML('<html><body><div id="root"></div></body></html>');
       const getItem=()=>JSON.stringify({responses:{1:'filled',2:' '}});
       Object.assign(globalThis,{window,document:window.document,Node:window.Node,localStorage:{getItem,setItem:noop},IS_REACT_ACT_ENVIRONMENT:true});
       const fetched:string[]=[],counts:number[]=[];
-      globalThis.fetch=async(url:any)=>{
+      globalThis.fetch=async(url:any,init?:RequestInit)=>{
         const path=String(url);fetched.push(path);
+        if(path==='/api/translation/provider'){assert.equal(init?.body,undefined);return Response.json({provider});}
+        if(path==='/api/translation'){assert.equal(init?.method,'POST');assert.deepEqual(JSON.parse(String(init?.body)),{text:mode==='practice'?'learn':'investigate'});return Response.json({provider:'google',translation:'nghiên cứu'});}
         if(path.includes('mymemory'))return mode==='practice'?Response.json({responseStatus:429},{status:429}):Response.json({responseStatus:200,responseData:{translatedText:'nghiên cứu'}});
         if(path.includes('wiktionary'))return Response.json({en:[{definitions:[{definition:'To study.'}]}]});
         return Response.json({exists:true,word:'research',results:[{meanings:[{definition:'nghiên cứu',definition_lang:'vi'}]}]});
       };
-      const selectedWord=mode==='practice'?'study':'research';
+      const selectedWord=provider==='google'?(mode==='practice'?'learn':'investigate'):(mode==='practice'?'study':'research');
       const questions=[1,2].map(number=>({number,kind:'fill_blank',answer:'',explanationHtml:''}));
       const test={id:'r',title:'Reading',skill:'reading',status:'published',parts:[{id:'p',title:'Research',passageHtml:'<p>'+selectedWord+'</p>',questions,questionHtml:'<p>Question</p>',slots:{}}]};
       const root=createRoot(document.getElementById('root')!);
@@ -58,9 +60,10 @@ test('learner practice supports opt-in translation and assigned exams preserve t
           await click(tools.find(b=>b.textContent==='Translate')!);
           const modal=document.querySelector('dialog[aria-label="Vietnamese translation"]')!;
           assert.match(modal.textContent!,/third-party translation service/);
-          assert.ok(!fetched.some(u=>u.includes('mymemory')));
+          assert.ok(!fetched.some(u=>u.includes('mymemory')||u==='/api/translation'));
+          assert.match(modal.textContent!,provider==='google'?/Google Translate/:/MyMemory/);
           await click([...modal.querySelectorAll('button')].find(b=>b.textContent==='Send for translation')!);
-          if(mode==='practice'){
+          if(mode==='practice'&&provider==='mymemory'){
             assert.match(modal.querySelector('[role=alert]')!.textContent!,/Translation provider has reached its free quota. Try again later\./);
             assert.ok(![...modal.querySelectorAll('button')].some(b=>b.textContent==='Retry'));
           }else assert.match(modal.textContent!,/nghiên cứu/);
@@ -71,7 +74,9 @@ test('learner practice supports opt-in translation and assigned exams preserve t
           assert.match(document.querySelector('.dictionary-panel ol')!.textContent!,translation?/nghiên cứu/:/To study/);
           assert.ok(fetched.some(u=>u.includes(translation?'minhqnd':'wiktionary')));
         } else assert.equal(fetched.some(u=>u.includes('minhqnd')||u.includes('wiktionary')),false);
-        assert.equal(fetched.some(u=>u.includes('mymemory')),translation);
+        assert.equal(fetched.some(u=>u.includes('mymemory')),translation&&provider==='mymemory');
+        assert.equal(fetched.some(u=>u==='/api/translation'),translation&&provider==='google');
+        assert.equal(fetched.some(u=>u==='/api/translation/provider'),translation);
       }finally{await act(async()=>root.unmount());}
     }
   }finally{globalThis.fetch=originalFetch;rmSync(temp,{recursive:true,force:true});}

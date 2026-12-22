@@ -1,3 +1,4 @@
+import {registerTranslationRoutes,reserveTranslationBudget} from './translationRoutes';
 import {registerTeacherExam} from './teacherExam';
 import {registerCam16ListeningRestore} from './cam16ListeningRestoreRoute';
 import {registerCatalogRoutes} from './catalogRoutes';
@@ -122,6 +123,7 @@ async function caller(req: express.Request) {
   return { identity, isAdmin, db, profile };
 }
 registerCatalogRoutes(app,backend,apiError);
+registerTranslationRoutes(app,{key:()=>process.env.GOOGLE_TRANSLATE_KEY||'',reserve:characters=>reserveTranslationBudget(backend().db,characters)});
 registerHistoryRoutes(app,caller,assessmentStore,apiError);
 registerStudentRoutes(app,caller,backend,apiError);
 registerTeacherRoutes(app,caller,backend,apiError);
