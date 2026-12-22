@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {loadSkydivePacket,reviewSkydiveTest,skydivePacketLimit} from '../src/services/skydiveListeningQa';
+import {loadSkydivePacket,reviewSkydiveTest,safeReviewedTranscript,moveVol9Test2TranscriptSentences,skydivePacketLimit} from '../src/services/skydiveListeningQa';
 import {structuralMapHash as sha} from '../src/services/listeningStructuralMaps';
+import {q3Test12TranscriptMove as moveFixture} from '../src/services/q3Test12TranscriptMove';
 test('only the pinned local file is valid; arbitrary data and oversized content fail',async()=>{
  await assert.rejects(loadSkydivePacket(JSON.stringify({version:'skydive-listening-qa-v1',tests:[]})),/exact approved local/);
  await assert.rejects(loadSkydivePacket(' '.repeat(skydivePacketLimit+1)),/exact approved local/);
@@ -43,4 +44,46 @@ test('matching conversion keeps unrelated response slots, rewrites private/publi
  await assert.rejects(run(meta,section,keys,{...spec,parts:[{...spec.parts[0],matching:{options,rows:[{...spec.parts[0].matching.rows[0],after:'Z'}]}}]}),/changed at Q27/);
  await assert.rejects(run(meta,section,keys,{...spec,parts:[{...spec.parts[0],questionHtml:'<p>missing controls</p>'}]}),/exact positions/);
  await assert.rejects(run({...meta,sectionSummaries:[other,{...meta.sectionSummaries[1],questions:9}]}),/summary changed/);
+});
+
+test('reviewed transcripts allow only balanced safe text markup and exact recording windows',async()=>{
+ const id='test_a3d51a93-2aff-4a39-a753-e5ee0a740829',sectionId='p2',q='<p><span data-slot="s0"></span></p>';
+ const before='<p><span style="font-size: 22px;">prior</span></p>',after='<p><span style="font-size: 22px;">prior</span></p><p>Newly reviewed spoken text.</p>';
+ const section={id:sectionId,testId:id,title:'Part 3',index:2,questionHtml:q,slots:{s0:{}},questions:[{number:21}],audio:'/keep.mp3',audioStart:0,audioEnd:0};
+ const meta={id,skill:'listening',status:'published',updatedAt:7,sectionSummaries:[{id:sectionId,title:section.title,index:2}]};
+ const keys={testId:id,keys:{21:{answer:'C',explanationHtml:'keep'}},transcripts:{p2:before,p3:'do not change'}};
+ const spec={testId:id,revision:7,parts:[{sectionId,htmlSha:await sha(q),slotsSha:await sha('{"s0":{}}'),questionsSha:await sha('[{"number":21}]'),keysSha:await sha('{"21":["C",false]}'),audio:section.audio,changes:[],transcript:{beforeSha:await sha(before),after,audioWindow:{start:0,end:0}}}]};
+ const run=(p:any=section,k:any=keys,s:any=spec)=>reviewSkydiveTest(s,meta,new Map([[sectionId,p]]),k);
+ assert.deepEqual(await run(),{title:id,sections:{},privateWrites:{'transcripts.p2':after}});
+ assert.equal(keys.transcripts.p2,before);assert.equal(keys.keys[21].explanationHtml,'keep');
+ await assert.rejects(run({...section,audioStart:1}),/recording window/);
+ await assert.rejects(run(section,{...keys,transcripts:{...keys.transcripts,p2:'changed'}}),/transcript changed/);
+ await assert.rejects(run(section,keys,{...spec,parts:[{...spec.parts[0],questionHtml:q}]}),/recording window/);
+ for(const h of ['<p onload="bad()">test</p>','<script>alert(1)</script>','<p><span>broken</p></span>','<p>not closed','<p><img src="bad"></p>','<p><span data-slot="s1">answer</span></p>','<p>bad < tag</p>']){
+  assert.equal(safeReviewedTranscript(h),false);
+  await assert.rejects(run(section,keys,{...spec,parts:[{...spec.parts[0],transcript:{...spec.parts[0].transcript,after:h}}]}),/markup changed/);
+ }
+ await assert.rejects(run(section,keys,{...spec,parts:[{...spec.parts[0],transcript:{...spec.parts[0].transcript,after:'<p>Prior paragraph overwritten.</p>'}}]}),/markup changed/);
+ assert.ok(safeReviewedTranscript('<p style="text-align: justify;"><em><span style="font-size: 22px;">text&nbsp;</span></em></p>'));
+});
+
+test('VOL9 duplicate misplaced sentence must move atomically between exact adjacent transcripts',async()=>{
+ const id='test_b3f2525b-c9f4-4d43-b2df-5d0f0e410eaa';
+ const html='<p><span data-slot="s0"></span></p>',slots={s0:{}};
+ const p1='<p style="line-height: 1.4;"><span style="font-size: 18px;">'+moveFixture.destinationAnchor+'</span></p><p><span>Sounds like a plan. OK, and we... That is the end of Part 2.</span></p>';
+ const p2='<p style="line-height: 1.4;"><span style="font-size: 18px;">'+moveFixture.sentence+' '+moveFixture.sourceNext+' ...</span></p><p><span>Yes, that\'s a good idea. Go ahead.</span></p>';
+ const moved=moveVol9Test2TranscriptSentences(p1,p2);
+ const base={testId:id,questionHtml:html,slots,audioStart:0,audioEnd:0};
+ const s1={...base,id:'p1',index:1,title:'Part 2',questions:[{number:11}],audio:'/p1.mp3'};
+ const s2={...base,id:'p2',index:2,title:'Part 3',questions:[{number:21}],audio:'/p2.mp3'};
+ const parts=new Map([['p1',s1],['p2',s2]]);
+ const meta={id,skill:'listening',status:'published',updatedAt:7,sectionSummaries:[s1,s2].map(({id,index,title})=>({id,index,title}))};
+ const keys={testId:id,keys:{11:{answer:'X'},21:{answer:'X'}},transcripts:{p1,p2}};
+ const spec={testId:id,revision:7,parts:await Promise.all([
+  {s:s1,before:p1,after:moved.part2,n:11},{s:s2,before:p2,after:moved.part3,n:21}
+ ].map(async({s,before,after,n})=>({sectionId:s.id,htmlSha:await sha(html),slotsSha:await sha('{"s0":{}}'),questionsSha:await sha('[{"number":'+n+'}]'),keysSha:await sha('{"'+n+'":["X",false]}'),audio:s.audio,changes:[],transcript:{beforeSha:await sha(before),after,audioWindow:{start:0,end:0}}})))};
+ assert.deepEqual(await reviewSkydiveTest(spec,meta,parts,keys),{title:id,sections:{},privateWrites:{'transcripts.p1':moved.part2,'transcripts.p2':moved.part3}});
+ await assert.rejects(reviewSkydiveTest({...spec,parts:[spec.parts[0]]},meta,parts,keys),/paired transcript/);
+ await assert.rejects(reviewSkydiveTest({...spec,parts:[spec.parts[0],{...spec.parts[1],transcript:{...spec.parts[1].transcript,after:p2}}]},meta,parts,keys),/paired transcript/);
+ await assert.rejects(reviewSkydiveTest(spec,meta,new Map([['p1',{...s1,audio:'/other.mp3'}],['p2',s2]]),keys),/recording evidence/);
 });
