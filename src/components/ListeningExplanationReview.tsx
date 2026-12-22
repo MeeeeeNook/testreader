@@ -17,8 +17,8 @@ export function ListeningExplanationReview({onApplied}:{onApplied?:()=>Promise<v
   if(file)void execute(async()=>{if(file.size>listeningExplanationMax)throw Error('Split this Listening explanation file.');setBatch(parseListeningExplanationReview(await file.text()));});
  };
  return <details>
-  <summary>Add reviewed Listening explanations</summary>
-  <p>Adds plain-text explanations only where the explanation is still empty and the exact saved answer, part, question layout, answer control and transcript still match. Nothing in the test or marking is rewritten.</p>
+  <summary>Add or correct reviewed Listening explanations</summary>
+  <p>Adds plain-text explanations to empty fields or replaces existing explanations with a verified old HTML hash. The exact saved answer, part, question layout, answer control and transcript must still match. Nothing in the test or marking is rewritten.</p>
   <label>Listening explanation review JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';setFile(file)}}/></label>
   {busy&&<p role="status">Checking Listening explanations…</p>}
   {error&&<p role="alert">{error}</p>}

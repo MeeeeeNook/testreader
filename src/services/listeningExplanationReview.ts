@@ -1,6 +1,6 @@
 export type ListeningExplanationItem={
  testId:string;sectionId:string;baselineUpdatedAt:number;questionNumber:number;slotId:string;slotNumbers:number[];
- expectedAnswer:string;expectedKind:string;beforeExplanationHtml:'';explanationText:string;
+ expectedAnswer:string;expectedKind:string;beforeExplanationHtml:'';beforeExplanationSha256?:string;explanationText:string;
  questionHtmlSha256:string;transcriptSha256:string;evidence:string;
 };
 export type ListeningExplanationBatch={items:ListeningExplanationItem[]};
@@ -20,7 +20,8 @@ export function parseListeningExplanationReview(raw:string):ListeningExplanation
  assert(d?.format==='ielts-listening-explanation-review'&&d.version===1&&Array.isArray(d.items)&&d.items.length>=1&&d.items.length<=30&&Object.keys(d).sort().join(',')==='format,items,version','Expected an exact Listening explanation review v1 with 1–30 items.');
  const revisions=new Map<string,number>(),seen=new Set<string>();
  const items=d.items.map((e:ListeningExplanationItem)=>{
-  assert(e&&Object.keys(e).length===fields.length&&Object.keys(e).every(f=>fields.includes(f))&&
+  assert(e&&fields.every(f=>Object.hasOwn(e,f))&&Object.keys(e).every(f=>fields.includes(f)||f==='beforeExplanationSha256')&&
+   (!Object.hasOwn(e,'beforeExplanationSha256')||digest(e.beforeExplanationSha256))&&
    id(e.testId)&&id(e.sectionId)&&validInt(e.baselineUpdatedAt)&&number(e.questionNumber)&&id(e.slotId)&&
    Array.isArray(e.slotNumbers)&&e.slotNumbers.length>0&&e.slotNumbers.length<=5&&e.slotNumbers.every(number)&&
    new Set(e.slotNumbers).size===e.slotNumbers.length&&e.slotNumbers.includes(e.questionNumber)&&
@@ -70,8 +71,14 @@ export async function planListeningExplanationReview(items:ListeningExplanationI
   assert(qs.length===1&&!qs[0].missing&&qs[0].kind===i.expectedKind&&matches.length===1&&matches[0]===control&&control.id===i.slotId&&sameOrder(control.numbers,i.slotNumbers),
    'Question or answer control changed for Q'+i.questionNumber+'.');
   const key=keyDoc.keys[String(i.questionNumber)];
-  assert(key&&key.answer===i.expectedAnswer&&key.kind===i.expectedKind&&!key.missing&&
-   key.explanationHtml===i.beforeExplanationHtml&&i.beforeExplanationHtml==='','Answer or blank explanation changed for Q'+i.questionNumber+'.');
+  assert(key&&key.answer===i.expectedAnswer&&key.kind===i.expectedKind&&!key.missing&&i.beforeExplanationHtml==='',
+   'Answer or blank explanation changed for Q'+i.questionNumber+'.');
+  if(i.beforeExplanationSha256!==undefined){
+   assert(digest(i.beforeExplanationSha256)&&typeof key.explanationHtml==='string'&&key.explanationHtml.trim()
+    &&await listeningExplanationSha(key.explanationHtml)===i.beforeExplanationSha256,
+    'Existing explanation hash changed for Q'+i.questionNumber+'.');
+   assert(explainHtml(i.explanationText)!==key.explanationHtml,'Replacement explanation is unchanged.');
+  }else assert(key.explanationHtml==='','Answer or blank explanation changed for Q'+i.questionNumber+'.');
   assert(plain(i.explanationText,600),'Only bounded, plain-text explanations are supported.');
   planned.push({questionNumber:i.questionNumber,html:explainHtml(i.explanationText)});
  }

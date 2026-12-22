@@ -44,6 +44,10 @@ export async function reviewListeningRepair(batch:ListeningBatch,checkedIds?:str
       const {sectionId,slotId,options}=plan.optionWrite;
       tx.update(refs.get(sectionId)!,new FieldPath('slots',slotId,'options'),options);
      }
+     if('slotLabelWrite' in plan&&plan.slotLabelWrite){
+      const {sectionId,slotId,label}=plan.slotLabelWrite;
+      tx.update(refs.get(sectionId)!,new FieldPath('slots',slotId,'label'),label);
+     }
      for(const e of plan.publicEdits)tx.update(refs.get(e.sectionId)!,{questionHtml:e.after});
      for(const e of plan.privateEdits){
       const path=e.field==='answer'?new FieldPath('keys',String(e.questionNumber),'answer'):new FieldPath('transcripts',e.sectionId);

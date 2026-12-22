@@ -1,4 +1,4 @@
-export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml'|'transcriptAppend'|'optionLabel';option?:{slotId:string;key:string;snapshot:string;group?:[number,string][]};recording?:{sha256:string;startSeconds:number;endSeconds:number};questionNumber?:number;before:string;after:string;evidence:string};
+export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml'|'transcriptAppend'|'optionLabel'|'slotLabel';option?:{slotId:string;key:string;snapshot:string;group?:[number,string][]};recording?:{sha256:string;startSeconds:number;endSeconds:number};questionNumber?:number;before:string;after:string;evidence:string};
 export type ListeningBatch={edits:ListeningEdit[]};
 export const listeningRepairMax=512_000;
 const chars=(v:unknown,n:number):v is string=>typeof v==='string'&&v.length<=n;
@@ -10,15 +10,17 @@ export function parseListeningRepair(raw:string):ListeningBatch {
  const seen=new Set<string>(),revisions=new Map<string,number>();
  const edits=data.edits.map((e:ListeningEdit)=>{
   if(!e||!chars(e.testId,128)||!ident(e.testId)||!chars(e.sectionId,128)||!ident(e.sectionId)||!Number.isSafeInteger(e.baselineUpdatedAt)||e.baselineUpdatedAt<=0||
-  !['answer','questionHtml','passageHtml','transcriptAppend','optionLabel'].includes(e.field)||!chars(e.before,100000)||!chars(e.after,100000)||e.before===e.after||!chars(e.evidence,3000)||!e.evidence.trim())throw Error('Invalid or unchanged Listening edit.');
+  !['answer','questionHtml','passageHtml','transcriptAppend','optionLabel','slotLabel'].includes(e.field)||!chars(e.before,100000)||!chars(e.after,100000)||e.before===e.after||!chars(e.evidence,3000)||!e.evidence.trim())throw Error('Invalid or unchanged Listening edit.');
   if(e.field==='answer'){
    if(!Number.isSafeInteger(e.questionNumber)||e.questionNumber!<1||e.questionNumber!>100||!e.after.trim()||e.after.length>300||/[<>\x00-\x1f]/.test(e.after))throw Error('Invalid answer-key value.');
   }else if(e.field==='optionLabel'){
    if(data.edits.length!==1||!validOptionEdit(e))throw Error('Expected one exact option-label edit in its own file.');
+  }else if(e.field==='slotLabel'){
+   if(data.edits.length!==1||!validSlotLabelEdit(e))throw Error('Expected one exact matching-slot prompt label edit in its own file.');
   }else if(e.questionNumber!==undefined)throw Error('Section edits must not include a question number.');
   if(e.field==='transcriptAppend'&&(data.edits.length!==1||!validRecording(e.recording)))throw Error('A verified transcript append needs its own one-edit file and recording evidence.');
   if(e.field!=='transcriptAppend'&&e.recording!==undefined)throw Error('Recording evidence applies only to a transcript append.');
-  if(e.field!=='optionLabel'&&e.option!==undefined)throw Error('Option evidence applies only to one option-label edit.');
+  if(e.field!=='optionLabel'&&e.field!=='slotLabel'&&e.option!==undefined)throw Error('Option evidence applies only to one option-label edit.');
   const key=[e.testId,e.sectionId,e.field,e.questionNumber].join('/');
   if(seen.has(key)||(revisions.has(e.testId)&&revisions.get(e.testId)!==e.baselineUpdatedAt))throw Error('Duplicate target or conflicting revision in review file.');
   seen.add(key);revisions.set(e.testId,e.baselineUpdatedAt);
@@ -31,7 +33,7 @@ export function groupListeningRepairs(batch:ListeningBatch) {
  for(const e of batch.edits)out.set(e.testId,[...(out.get(e.testId)||[]),e]);
  return out;
 }
-type Section={id:string;testId?:string;audio?:string;audioStart?:number;audioEnd?:number;questions?:{number:number;kind?:string;missing?:boolean}[];slots?:Record<string,{id?:string;numbers:number[];type?:string;options?:{value:string;label:string}[]}>;questionHtml?:string;passageHtml?:string};
+type Section={id:string;testId?:string;audio?:string;audioStart?:number;audioEnd?:number;questions?:{number:number;kind?:string;missing?:boolean}[];slots?:Record<string,{id?:string;numbers:number[];type?:string;label?:string;options?:{value:string;label:string}[]}>;questionHtml?:string;passageHtml?:string};
 export type ListeningMeta={id:string;skill:string;status?:string;title?:string;updatedAt:number;deletedAt?:unknown;sectionSummaries?:{id:string}[]};
 type Keys={keys?:Record<string,{answer?:string;missing?:boolean}>;transcripts?:Record<string,string>};
 const transcriptTags=/^<\/p>$|^<\/?(?:span|strong|b|em|i|u|br|p)>$|^<p style="text-align: justify;">$|^<span style="font-size: (?:18|20|22)px;">$/i;
@@ -63,12 +65,33 @@ function validOptionEdit(e:ListeningEdit) {
   &&chars(a.key,50)&&!!a.key&&chars(a.snapshot,20000)
   &&[e.before,e.after].every(x=>chars(x,500)&&x.trim()===x&&!!x&&!/[<>&\x00-\x1f]/.test(x))&&e.before!==e.after;
 }
+function validSlotLabelEdit(e:ListeningEdit){
+ return validOptionEdit(e)&&e.option!.group===undefined
+  &&/^[A-Z]$/.test(e.option!.key)&&e.before.length+e.after.length<=260&&shortTextEdit(e.before,e.after);
+}
 export function listeningOptionSnapshot(options:{value:string;label:string}[]){
  return JSON.stringify(options.map(o=>[o.value,o.label]));
 }
 export function planListeningRepairs(edits:ListeningEdit[],meta:ListeningMeta,sections:Map<string,Section>,keys:Keys,isTextOnly:(before:string,after:string)=>boolean){
  if(!edits.length||meta.skill!=='listening'||meta.deletedAt||edits.some(e=>e.testId!==meta.id||e.baselineUpdatedAt!==meta.updatedAt))throw Error('Not an editable Listening test or the catalogue revision changed.');
  const privateEdits:ListeningEdit[]=[],publicEdits:ListeningEdit[]=[], moves:ListeningEdit[]=[];
+ const slotLabelEdit=edits.find(e=>e.field==='slotLabel');
+ if(slotLabelEdit){
+  const e=slotLabelEdit,p=sections.get(e.sectionId),a=e.option,n=e.questionNumber!;
+  const slot=a&&p?.slots?.[a.slotId],q=p?.questions?.find(x=>x.number===n),key=keys.keys?.[n];
+  const options=slot?.options;
+  if(edits.length!==1||meta.status!=='published'||meta.sectionSummaries?.filter(s=>s.id===e.sectionId).length!==1
+   ||!validSlotLabelEdit(e)||p?.id!==e.sectionId||p.testId!==meta.id||slot?.id!==a!.slotId
+   ||slot.type!=='select'||slot.numbers.length!==1||slot.numbers[0]!==n||slot.label!==e.before
+   ||!q||q.kind!=='matching_names'||q.missing||p.questions?.filter(item=>item.number===n).length!==1
+   ||Object.values(p.slots??{}).filter(x=>x.numbers.includes(n)).length!==1
+   ||!key||key.missing||key.answer!==a!.key||!Array.isArray(options)||options.length<2||options.length>20
+   ||options.some(o=>!o||typeof o.value!=='string'||!(/^[A-Z]$/.test(o.value))||o.label!==o.value)
+   ||new Set(options.map(o=>o.value)).size!==options.length||!options.some(o=>o.value===key.answer)
+   ||listeningOptionSnapshot(options)!==a!.snapshot)
+   throw Error('Exact matching-slot prompt, layout or stored choice did not match.');
+  return {privateEdits,publicEdits,slotLabelWrite:{sectionId:e.sectionId,slotId:a!.slotId,label:e.after}};
+ }
  const optionEdit=edits.find(e=>e.field==='optionLabel');
  if(optionEdit){
   const e=optionEdit,p=sections.get(e.sectionId),a=e.option,n=e.questionNumber!;

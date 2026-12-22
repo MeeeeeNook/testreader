@@ -44,3 +44,23 @@ test('changed question, transcript, section, slot, grading key or nonempty expla
  await assert.rejects(()=>plan(meta,section,{...keys,keys:{16:{...keys.keys[16],answer:'C'}}}),/blank explanation changed/);
  await assert.rejects(()=>plan(meta,section,{...keys,keys:{16:{...keys.keys[16],explanationHtml:'<p>Previously written</p>'}}}),/blank explanation changed/);
 });
+
+test('exact old HTML hashes allow two reviewed explanation replacements and fail closed on races',async()=>{
+ const {item,meta,section,keys,bundle}=await specimen();
+ const old1='<p>Old &amp; wrong.</p>',old2='<p>Another old answer.</p>';
+ const one={...item,beforeExplanationSha256:await listeningExplanationSha(old1)};
+ const two={...item,questionNumber:17,slotId:'s2',slotNumbers:[17],expectedAnswer:'C',
+  beforeExplanationSha256:await listeningExplanationSha(old2),explanationText:'Second corrected explanation.'};
+ const part={...section,questions:[...section.questions,{...section.questions[0],number:17}],
+  slots:{...section.slots,s2:{id:'s2',numbers:[17]}}};
+ const doc={...keys,keys:{16:{...keys.keys[16],explanationHtml:old1},17:{...keys.keys[16],answer:'C',explanationHtml:old2}}};
+ const batch=parseListeningExplanationReview(bundle([one,two]));
+ const plan=(m=meta,k=doc)=>planListeningExplanationReview(batch.items,m,new Map([['p1',part]]),k);
+ const before=JSON.stringify(doc);
+ assert.deepEqual((await plan()).map(p=>p.questionNumber),[16,17]);
+ assert.equal(JSON.stringify(doc),before);
+ await assert.rejects(()=>plan({...meta,updatedAt:1235}),/revision/);
+ await assert.rejects(()=>plan(meta,{...doc,keys:{...doc.keys,17:{...doc.keys[17],answer:'D'}}}),/Answer/);
+ await assert.rejects(()=>plan(meta,{...doc,keys:{...doc.keys,17:{...doc.keys[17],explanationHtml:old2+' '}}}),/hash changed/);
+ assert.throws(()=>parseListeningExplanationReview(bundle([{...one,beforeExplanationSha256:'bad'}])),/unsupported/);
+});

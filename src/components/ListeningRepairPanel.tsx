@@ -114,7 +114,7 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
       <p>{e.evidence}</p>{e.recording&&<p>Recording: {e.recording.startSeconds}–{e.recording.endSeconds} s · SHA-256 <code>{e.recording.sha256}</code></p>}
       {e.field==='answer'?<p><code>{e.before||'(empty)'}</code> → <code>{e.after}</code></p>:<details><summary>Show exact before and after</summary><pre style={{whiteSpace:'pre-wrap'}}>{e.before||'(empty)'}</pre><pre style={{whiteSpace:'pre-wrap'}}>{e.after||'(empty)'}</pre></details>}
      </li>)}</ol></details>
-     {['transcriptAppend','questionHtml','optionLabel'].includes(batch.edits[0]?.field)&&!applied&&<p role="status">Draft only. Nothing has been saved.</p>}
+     {['transcriptAppend','questionHtml','optionLabel','slotLabel'].includes(batch.edits[0]?.field)&&!applied&&<p role="status">Draft only. Nothing has been saved.</p>}
      {!applied&&<button className="studio-secondary" type="button" disabled={busy} onClick={()=>void execute(async()=>{
       setChecked([]);setConfirmed(false);
       const {reviewListeningRepair}=await import('../services/listeningRepairClient');setChecked(await reviewListeningRepair(batch));
