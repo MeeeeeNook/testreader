@@ -117,3 +117,52 @@ test('Q3 Test 6 requires both exact letter banks and keeps all existing answer v
  const changed={...spec,parts:[{...specs[0],matching:{...specs[0].matching,rows:[{...specs[0].matching.rows[0],after:'B'},...specs[0].matching.rows.slice(1)]}},specs[1]]};
  await assert.rejects(reviewSkydiveTest(changed,meta,parts,keys),/exact existing Q3/);
 });
+
+test('VOL1 Test 4 restores exact duplicate distractor and typo without rewriting B/E answers',async()=>{
+ const id='test_a0b3141e-41b2-4e48-88b3-28de6a4f71ac',sectionId='p2',q='<p><span data-slot="s0"></span></p>';
+ const labels=['Plants and fish are poisoned ','Farmers cannot fish  ',"The dam's structure is damaged  ",'Electricity production is affected  ','lectricity production is affected '];
+ const choices=labels.map((label,i)=>({value:String.fromCharCode(65+i),label}));
+ const fixed=[...choices.slice(0,3),{value:'D',label:'People are poisoned'},{value:'E',label:'Electricity production is affected'}];
+ const questions=[21,22].map(number=>({number,kind:'multiple_choice_many',missing:false}));
+ const slots={s0:{id:'s0',numbers:[21,22],type:'multi',label:'Which TWO problems?',options:choices}};
+ const section={id:sectionId,testId:id,title:'Part 3',index:2,questionHtml:q,slots,questions,audio:'/keep.mp3'};
+ const meta={id,skill:'listening',status:'published',updatedAt:7,sectionSummaries:[{id:sectionId,title:section.title,index:2}]};
+ const keys={testId:id,keys:{21:{answer:'B',kind:'multiple_choice_many'},22:{answer:'E',kind:'multiple_choice_many'}}};
+ const canonical=(v:any):string=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
+ const spec={testId:id,revision:7,parts:[{sectionId,htmlSha:await sha(q),slotsSha:await sha(canonical(slots)),questionsSha:await sha(canonical(questions)),keysSha:await sha('{"21":["B",false],"22":["E",false]}'),audio:section.audio,changes:[],slotOptions:{s0:fixed}}]};
+ const run=(s:any=spec,p:any=section,k:any=keys)=>reviewSkydiveTest(s,meta,new Map([[sectionId,p]]),k);
+ assert.deepEqual(await run(),{title:id,sections:{p2:{'slots.s0.options':fixed}},privateWrites:{}});
+ assert.equal(keys.keys[21].answer,'B');assert.equal(keys.keys[22].answer,'E');
+ await assert.rejects(run({...spec,parts:[{...spec.parts[0],slotOptions:{s0:[...fixed.slice(0,4),{value:'E',label:'Different'}]}}]}),/duplicate-option/);
+ await assert.rejects(run(spec,section,{...keys,keys:{...keys.keys,22:{...keys.keys[22],answer:'D'}}}),/answers changed/);
+});
+
+test('VOL1 Test 5 currency correction permits only the five exact pound-to-euro changes',async()=>{
+ const id='test_a7b20750-249b-4ddd-8c50-0e3a8de3a3f8',sectionId='p0';
+ const q='<p>£ <span data-slot="s0"></span> to £315. £75. £30. £42.50.</p>';
+ const fixed=q.replaceAll('£','€'),section={id:sectionId,testId:id,title:'Part 1',index:0,questionHtml:q,slots:{s0:{}},questions:[{number:1}],audio:'/keep.mp3'};
+ const meta={id,skill:'listening',status:'published',updatedAt:7,sectionSummaries:[{id:sectionId,title:section.title,index:0}]};
+ const keys={testId:id,keys:{1:{answer:'360'}}};
+ const spec={testId:id,revision:7,parts:[{sectionId,htmlSha:await sha(q),slotsSha:await sha('{"s0":{}}'),questionsSha:await sha('[{"number":1}]'),keysSha:await sha('{"1":["360",false]}'),audio:section.audio,changes:[],questionHtml:fixed}]};
+ const run=(s:any=spec)=>reviewSkydiveTest(s,meta,new Map([[sectionId,section]]),keys);
+ assert.deepEqual(await run(),{title:id,sections:{p0:{questionHtml:fixed}},privateWrites:{}});
+ await assert.rejects(run({...spec,parts:[{...spec.parts[0],questionHtml:fixed.replace('315','350')}]}),/five exact/);
+ await assert.rejects(run({...spec,parts:[{...spec.parts[0],questionHtml:fixed.replace('€75','£75')}]}),/five exact/);
+});
+
+test('VOL1 Test 8 exact Q14 option truncation changes only the correct label without changing key C',async()=>{
+ const id='test_88761265-c03a-47c0-8e22-c6783d6e8212',sectionId='p1',q='<p><span data-slot="s3"></span></p>';
+ const choices=['play with the toys trains','look at the all the dolls','see the board'].map((label,i)=>({value:String.fromCharCode(65+i),label}));
+ const fixed=[...choices.slice(0,2),{value:'C',label:'see the board games'}];
+ const questions=[{number:14,kind:'multiple_choice_one',missing:false}];
+ const slots={s3:{id:'s3',numbers:[14],type:'radio',label:'Prompt',options:choices}};
+ const section={id:sectionId,testId:id,title:'Part 2',index:1,questionHtml:q,slots,questions,audio:'/keep.mp3'};
+ const meta={id,skill:'listening',status:'published',updatedAt:7,sectionSummaries:[{id:sectionId,title:section.title,index:1}]};
+ const keys={testId:id,keys:{14:{answer:'C',kind:'multiple_choice_one'}}};
+ const canonical=(v:any):string=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
+ const spec={testId:id,revision:7,parts:[{sectionId,htmlSha:await sha(q),slotsSha:await sha(canonical(slots)),questionsSha:await sha(canonical(questions)),keysSha:await sha('{"14":["C",false]}'),audio:section.audio,changes:[],slotOptions:{s3:fixed}}]};
+ const run=(s:any=spec,k:any=keys)=>reviewSkydiveTest(s,meta,new Map([[sectionId,section]]),k);
+ assert.deepEqual(await run(),{title:id,sections:{p1:{'slots.s3.options':fixed}},privateWrites:{}});
+ await assert.rejects(run({...spec,parts:[{...spec.parts[0],slotOptions:{s3:[...fixed.slice(0,2),{value:'C',label:'Wrong'}]}}]}),/truncated option/);
+ await assert.rejects(run(spec,{...keys,keys:{14:{...keys.keys[14],answer:'B'}}}),/answers changed/);
+});

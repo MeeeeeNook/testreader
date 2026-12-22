@@ -36,6 +36,11 @@ const transcriptRepairTargets:Record<string,string[]>={
 const q3Test6MatchingId='test_58f621e6-96da-4170-a273-58944eac6ab9';
 const q3Test6MatchingDigest='7630b37f8808374f5f25d37cd98b67ea717682349c2d83f1b37658f60d52d639';
 const q3Test6MatchingTargets:Record<string,string[]>={[q3Test6MatchingId]:['p0','p2']};
+const vol1T4OptionId='test_a0b3141e-41b2-4e48-88b3-28de6a4f71ac';
+const vol1T5CurrencyId='test_a7b20750-249b-4ddd-8c50-0e3a8de3a3f8';
+const vol1T8OptionId='test_88761265-c03a-47c0-8e22-c6783d6e8212';
+const vol1T458LayoutDigest='fc6aa057ee191995ea8ffdc774af144d4eedcb13ba4e21c59fc496012749b622';
+const vol1T458LayoutTargets:Record<string,string[]>={[vol1T4OptionId]:['p2'],[vol1T5CurrencyId]:['p0'],[vol1T8OptionId]:['p1']};
 type MatchingConversion={options:{value:string;label:string}[];rows:{number:number;slotId:string;before:string;after:string}[]};
 type PartSpec={
  sectionId:string; htmlSha:string; slotsSha:string; questionsSha:string; audio:string; keysSha:string;
@@ -47,17 +52,21 @@ export type SkydiveTestSpec={testId:string;revision:number;parts:PartSpec[]};
 export async function loadSkydivePacket(raw:string){
  if(new TextEncoder().encode(raw).length>skydivePacketLimit)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest,q3Test6=hash===q3Test6MatchingDigest;
- if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript&&!q3Test6)
+ const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest,q3Test6=hash===q3Test6MatchingDigest,vol1T458=hash===vol1T458LayoutDigest;
+ if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript&&!q3Test6&&!vol1T458)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const targets=q3Test6?q3Test6MatchingTargets:verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
+ const targets=vol1T458?vol1T458LayoutTargets:q3Test6?q3Test6MatchingTargets:verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
  const packet=JSON.parse(raw) as {version:string;tests:SkydiveTestSpec[]};
- if(packet.version!==(q3Test6?'listening-q3-test6-matching-v1':verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
+ if(packet.version!==(vol1T458?'listening-vol1-t4t5t8-exact-layout-v1':q3Test6?'listening-q3-test6-matching-v1':verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
    new Set(packet.tests.map(t=>t.testId)).size!==packet.tests.length||packet.tests.some(t=>
     !Object.hasOwn(targets,t.testId)||JSON.stringify(t.parts.map(p=>p.sectionId))!==JSON.stringify(targets[t.testId])||
     !Number.isSafeInteger(t.revision)||t.revision<=0||
     (matching&&t.parts.some(p=>typeof p.questionHtml!=='string'||p.transcript||p.keyEdit||p.slotOptions))||
     ((vol7||q3Test6)?t.parts.some(p=>!p.matching||p.transcript||p.keyEdit||p.slotOptions||(q3Test6&&typeof p.questionHtml!=='string')):t.parts.some(p=>p.matching))||
+    (vol1T458&&t.parts.some(p=>p.transcript||p.keyEdit||p.matching||
+      (t.testId===vol1T4OptionId?(p.questionHtml!==undefined||Object.keys(p.slotOptions??{}).join(',')!=='s0'):
+       t.testId===vol1T5CurrencyId?(typeof p.questionHtml!=='string'||p.slotOptions):
+       (p.questionHtml!==undefined||Object.keys(p.slotOptions??{}).join(',')!=='s3'))))||
     (verifiedTranscript?t.parts.some(p=>!p.transcript||!p.transcript.audioWindow||p.questionHtml!==undefined||p.slotOptions||p.keyEdit||p.matching):
       t.parts.some(p=>p.transcript?.audioWindow!==undefined))))throw Error('Approved Listening targets do not match.');
  return packet;
@@ -169,9 +178,42 @@ export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<
   }));
   if(await sha(canonical(checks))!==p.keysSha)throw Error('Private answers changed in '+p.sectionId+'.');
   const writes:Record<string,unknown>={};
+  if(spec.testId===vol1T5CurrencyId&&p.questionHtml!==undefined){
+   if(spec.parts.length!==1||p.sectionId!=='p0'||p.slotOptions||p.transcript||p.matching||p.keyEdit||
+      (part.questionHtml.match(/£/g)??[]).length!==5||part.questionHtml.includes('€')||
+      p.questionHtml!==part.questionHtml.replaceAll('£','€'))
+    throw Error('Only the five exact VOL1 T5 euro symbols may be corrected.');
+  }
   if(p.questionHtml!==undefined){
    if(JSON.stringify(slots(p.questionHtml))!==JSON.stringify(slots(part.questionHtml)))throw Error('Answer controls must stay in their exact positions.');
    writes.questionHtml=p.questionHtml;
+  }
+  if(spec.testId===vol1T4OptionId&&p.slotOptions){
+   const slot=part.slots.s0,options=p.slotOptions.s0;
+   const labels=slot?.options;
+   const expected=['Plants and fish are poisoned ','Farmers cannot fish  ',"The dam's structure is damaged  ",'Electricity production is affected  ','lectricity production is affected '];
+   const targetLabels=[...expected.slice(0,3),'People are poisoned','Electricity production is affected'];
+   const keysMatch=[21,22].every((n,i)=>part.questions.filter((q:any)=>q.number===n&&q.kind==='multiple_choice_many'&&!q.missing).length===1&&
+      keyData.keys[n]?.answer===(i===0?'B':'E')&&keyData.keys[n]?.kind==='multiple_choice_many'&&!keyData.keys[n]?.missing);
+   if(spec.parts.length!==1||p.sectionId!=='p2'||p.questionHtml!==undefined||p.matching||p.keyEdit||p.transcript||
+      Object.keys(p.slotOptions).join(',')!=='s0'||slot?.id!=='s0'||slot?.type!=='multi'||JSON.stringify(slot.numbers)!=='[21,22]'||
+      !keysMatch||!Array.isArray(labels)||!Array.isArray(options)||labels.length!==5||options.length!==5||
+      labels.some((o:any,i:number)=>o.value!==String.fromCharCode(65+i)||o.label!==expected[i])||
+      options.some((o:any,i:number)=>o.value!==String.fromCharCode(65+i)||o.label!==targetLabels[i]))
+    throw Error('The exact VOL1 Q21–22 duplicate-option repair no longer matches.');
+  }
+  if(spec.testId===vol1T8OptionId&&p.slotOptions){
+   const slot=part.slots.s3,options=p.slotOptions.s3,labels=slot?.options;
+   const expected=['play with the toys trains','look at the all the dolls','see the board'];
+   const targetLabels=[...expected.slice(0,2),'see the board games'];
+   const q=part.questions.filter((q:any)=>q.number===14&&q.kind==='multiple_choice_one'&&!q.missing);
+   if(spec.parts.length!==1||p.sectionId!=='p1'||p.questionHtml!==undefined||p.matching||p.keyEdit||p.transcript||
+      Object.keys(p.slotOptions).join(',')!=='s3'||slot?.id!=='s3'||slot?.type!=='radio'||JSON.stringify(slot.numbers)!=='[14]'||
+      q.length!==1||keyData.keys[14]?.answer!=='C'||keyData.keys[14]?.kind!=='multiple_choice_one'||keyData.keys[14]?.missing||
+      !Array.isArray(labels)||!Array.isArray(options)||labels.length!==3||options.length!==3||
+      labels.some((o:any,i:number)=>o.value!==String.fromCharCode(65+i)||o.label!==expected[i])||
+      options.some((o:any,i:number)=>o.value!==String.fromCharCode(65+i)||o.label!==targetLabels[i]))
+    throw Error('The exact VOL1 T8 Q14 truncated option repair no longer matches.');
   }
   for(const [id,options] of Object.entries(p.slotOptions??{})){
    if(!/^s\d+$/.test(id)||!part.slots[id])throw Error('Exact matching control is missing.');
