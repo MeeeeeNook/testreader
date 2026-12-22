@@ -1183,6 +1183,8 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
 
 
 
+const translationQuotaMessage='Translation provider has reached its free quota. Try again later.';
+
 function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
   const [translation,setTranslation]=useState('');
   const [error,setError]=useState('');
@@ -1195,8 +1197,10 @@ function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
       if(new TextEncoder().encode(text).length>500)throw Error('Select a shorter passage to translate.');
       const query=new URLSearchParams({q:text,langpair:'en|vi'});
       const response=await fetch('https://api.mymemory.translated.net/get?'+query,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])});
+      if(response.status===429)throw Error(translationQuotaMessage);
       if(!response.ok)throw Error('Translation is unavailable. Please retry.');
       const data=await response.json();
+      if(Number(data.responseStatus)===429)throw Error(translationQuotaMessage);
       if(Number(data.responseStatus)!==200||typeof data.responseData?.translatedText!=='string'||!data.responseData.translatedText.trim())throw Error('Translation is unavailable. Please retry.');
       if(!controller.signal.aborted)setTranslation(data.responseData.translatedText);
     }
@@ -1206,7 +1210,7 @@ function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
   return <Modal label="Vietnamese translation" className="reading-display-dialog" onClose={onClose}>
     <div className="studio-modal-heading"><h2>Vietnamese translation</h2><button className="quiet-button" onClick={onClose}>Close</button></div>
     <blockquote>{text}</blockquote>
-    {!request?<><p>Sending this selection shares it with MyMemory, a third-party translation service.</p><button className="studio-primary" onClick={()=>setRequest(1)}>Send for translation</button></>:error?<p role="alert">{error} <button className="quiet-button" onClick={()=>setRequest(n=>n+1)}>Retry</button></p>:<p role="status" lang={translation?'vi':'en'}>{translation||'Translating…'}</p>}
+    {!request?<><p>Sending this selection shares it with MyMemory, a third-party translation service.</p><button className="studio-primary" onClick={()=>setRequest(1)}>Send for translation</button></>:error?<p role="alert">{error} {error!==translationQuotaMessage&&<button className="quiet-button" onClick={()=>setRequest(n=>n+1)}>Retry</button>}</p>:<p role="status" lang={translation?'vi':'en'}>{translation||'Translating…'}</p>}
     <small>Translation by MyMemory</small>
   </Modal>;
 }

@@ -68,3 +68,36 @@ test('content audit finds duplicate numbering, missing keys and missing response
  const issues=auditTest(item).join(' ');
  assert.match(issues,/duplicate number/);assert.match(issues,/answer key is empty/);assert.match(issues,/answer control is missing/);
 });
+
+test('a Reading centered bold heading is recovered from its exact concatenated italic subtitles only',()=>{
+ const title='Jethro Tull (1674-1741)',sub='Inventor of the Seed Drill',desc='The English gentleman farmer who revolutionised the practice of agriculture';
+ const html='<div><h3>PASSAGE 1</h3><p>Read the text and answer questions 1–13</p></div>'
+ +'<p style="text-align: center;"><span><strong>'+title+'</strong></span><br><span><em>'+sub+'</em></span><br><span><em>'+desc+'</em></span></p><p><span><strong>A</strong> Body text.</span></p>';
+ assert.equal(passageTitle(html,title+sub+desc),title);
+ assert.equal(passageTitle(html,'Passage 1'),title);
+ assert.equal(passageTitle(html,''),title);
+ assert.equal(passageTitle(html,title+' — '+sub),title+' — '+sub);
+ assert.equal(passageTitle(html,'Manual heading'), 'Manual heading');
+ assert.equal(passageTitle(html,title),title);
+ const bodyClock='<p style="text-align: center;"><span><strong>The internal body clock</strong></span><br><span><em>Each of our cells has an internal ‘clock’ which dictates our daily rhythms. But why?</em></span></p>';
+ assert.equal(passageTitle(bodyClock,'The internal body clockEach of our cells has an internal ‘clock’ which dictates our daily rhythms. But why?'),'The internal body clock');
+ // Do not split arbitrary line breaks, titles lacking an italic subtitle, or non-centered text.
+ const plain='<p style="text-align:center"><strong>Title One</strong><br><strong>Title Two</strong></p>';
+ assert.equal(passageTitle(plain,'Title OneTitle Two'),'Title OneTitle Two');
+ assert.equal(passageTitle('<p><strong>Title One</strong><br><em>Title Two</em></p>','Title OneTitle Two'),'Title OneTitle Two');
+});
+
+test('Listening numbered parts are valid, while absent summaries and genuine generic Reading titles still require repair',async()=>{
+ const {needsCatalogRepair}=await import('../src/services/catalogRepair.ts');
+ const {catalogIssues}=await import('../src/services/testAudit.ts');
+ const part=(title:string,index=0)=>({id:'p'+index,index,title,questions:10,kinds:[]});
+ const listening=meta('1','Forecast',{skill:'listening',passages:4,sectionSummaries:[1,2,3,4].map((n,i)=>part('Part '+n,i))});
+ assert.equal(needsCatalogRepair(listening),false);
+ assert.deepEqual(catalogIssues(listening),[]);
+ assert.equal(needsCatalogRepair({...listening,sectionSummaries:undefined}),true);
+ assert.equal(needsCatalogRepair({...listening,sectionSummaries:[part('Part 1')]}),true);
+ assert.equal(needsCatalogRepair({...listening,passages:1,sectionSummaries:[part('Section IV')]}),false);
+ assert.equal(needsCatalogRepair({...listening,passages:1,sectionSummaries:[part('Part 3')]}),false);
+ for(const title of ['','Part','Passage 1','Part 5'])assert.equal(needsCatalogRepair({...listening,passages:1,sectionSummaries:[part(title)]}),true,title);
+ assert.equal(needsCatalogRepair({...listening,skill:'reading'}),true);
+});

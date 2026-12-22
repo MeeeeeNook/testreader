@@ -29,7 +29,7 @@ test('learner practice supports opt-in translation and assigned exams preserve t
       const fetched:string[]=[],counts:number[]=[];
       globalThis.fetch=async(url:any)=>{
         const path=String(url);fetched.push(path);
-        if(path.includes('mymemory'))return Response.json({responseStatus:200,responseData:{translatedText:'nghiên cứu'}});
+        if(path.includes('mymemory'))return mode==='practice'?Response.json({responseStatus:429},{status:429}):Response.json({responseStatus:200,responseData:{translatedText:'nghiên cứu'}});
         if(path.includes('wiktionary'))return Response.json({en:[{definitions:[{definition:'To study.'}]}]});
         return Response.json({exists:true,word:'research',results:[{meanings:[{definition:'nghiên cứu',definition_lang:'vi'}]}]});
       };
@@ -60,7 +60,10 @@ test('learner practice supports opt-in translation and assigned exams preserve t
           assert.match(modal.textContent!,/third-party translation service/);
           assert.ok(!fetched.some(u=>u.includes('mymemory')));
           await click([...modal.querySelectorAll('button')].find(b=>b.textContent==='Send for translation')!);
-          assert.match(modal.textContent!,/nghiên cứu/);
+          if(mode==='practice'){
+            assert.match(modal.querySelector('[role=alert]')!.textContent!,/Translation provider has reached its free quota. Try again later\./);
+            assert.ok(![...modal.querySelectorAll('button')].some(b=>b.textContent==='Retry'));
+          }else assert.match(modal.textContent!,/nghiên cứu/);
           await click(modal.querySelector('button')!);tools=await selectResearch();
         }
         if(dictionary){
