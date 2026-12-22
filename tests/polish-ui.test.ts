@@ -30,3 +30,22 @@ test('answer dropdowns show every option without a search field even for long he
  await act(async()=>[...document.querySelectorAll<HTMLButtonElement>('[role=option]')].find(button=>button.textContent==='Heading 9')!.click());assert.deepEqual(answers,[{number:14,value:'9'}]);
  }finally{await act(async()=>root.unmount());dom.window.close();}
 });
+
+test('Vietnamese rich-editor toolbar changes UI labels without changing editorial HTML or commands',async()=>{
+ const dom=environment();
+ Object.defineProperty(globalThis,'localStorage',{value:dom.window.localStorage,configurable:true,writable:true});
+ Object.defineProperty(globalThis,'location',{value:dom.window.location,configurable:true,writable:true});
+ dom.window.localStorage.setItem('ielts-studio:ui-language','vi');
+ const {RichEditor}=await import('../src/components/RichEditor');
+ const {UiLanguageProvider}=await import('../src/services/i18n');
+ const root=createRoot(document.getElementById('root')!);const updates:string[]=[];
+ try{
+  await act(async()=>root.render(React.createElement(UiLanguageProvider,null,React.createElement(RichEditor,{documentId:'p0',label:'Passage',value:'<p>Original English text <span data-slot="s0"></span></p>',slots:{s0:{id:'s0',numbers:[1],type:'text',label:'',options:[]}},onChange:value=>updates.push(value),onUploadImage:async()=>''}))));
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,40))});
+  for(const label of ['Hoàn tác','Làm lại','In đậm','In nghiêng','Gạch chân','Gạch ngang','Tô sáng văn bản','Căn trái','Căn giữa','Căn phải','Căn đều hai bên','Danh sách dấu đầu dòng','Danh sách đánh số','Trích dẫn','Đường kẻ ngang','Chèn liên kết','Xóa liên kết','Chèn ảnh','Chèn bảng','Xóa định dạng'])assert.ok(document.querySelector('button[aria-label="'+label+'"]'),label);
+  assert.match(document.querySelector('.document-editor-content')!.textContent!,/Original English text/);
+  assert.ok(document.querySelector('.editor-answer-field'));
+  await act(async()=>document.querySelector<HTMLButtonElement>('button[aria-label="Căn giữa"]')!.click());
+  assert.match(updates.at(-1)!,/text-align: center/);assert.match(updates.at(-1)!,/Original English text/);assert.match(updates.at(-1)!,/data-slot="s0"/);
+ }finally{await act(async()=>root.unmount());dom.window.close();}
+});

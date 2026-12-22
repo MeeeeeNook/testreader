@@ -82,3 +82,17 @@ test('external audio controls and validation errors have Vietnamese translations
  }
  assert.equal(translateUi('vi','Individual part/section from a test'),'Luyện từng bài đọc hoặc phần nghe của một đề');
 });
+
+test('default fetch keeps its native Window/globalThis receiver',async()=>{
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async function(this:typeof globalThis,_url,options){
+   assert.equal(this,globalThis);
+   assert.equal(options?.credentials,'omit');
+   return makeResponse('not audio','text/html');
+  };
+  // Reject at MIME validation, not at fetch invocation. A detached browser fetch would
+  // throw an illegal-invocation error, masked as a guest download error.
+  await assert.rejects(reviewExternalListeningAudio(url,signal()),/Content-Type/);
+ }finally{globalThis.fetch=original}
+});

@@ -60,7 +60,8 @@ function checkPlayable(blob: Blob, signal: AbortSignal): Promise<number> {
 export async function reviewExternalListeningAudio(
   input: string,
   signal: AbortSignal,
-  dependencies = { fetch: globalThis.fetch, checkPlayable },
+  // WebIDL fetch implementations may require Window/globalThis as their receiver.
+  dependencies = { fetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args), checkPlayable },
 ): Promise<ExternalAudioReview> {
   const url = publicExternalAudioUrl(input);
   signal.throwIfAborted();

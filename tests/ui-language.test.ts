@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
+import {renderToStaticMarkup} from 'react-dom/server';
 import {JSDOM,CookieJar} from 'jsdom';
 import {build} from 'esbuild';
 import {createRequire} from 'node:module';
@@ -10,9 +11,9 @@ import {resolve,join} from 'node:path';
 
 test('Vietnamese UI switch is explicit, persistent across student/admin origins and does not alter source content or test choices',async()=>{
  const cache=resolve('node_modules/.cache');mkdirSync(cache,{recursive:true});const temp=mkdtempSync(join(cache,'ui-language-'));const output=join(temp,'fixture.cjs');
- const exports=['services/i18n','components/PortalHeader','components/AdminSidebar','components/TestSetup','components/TeacherTestPicker','components/QuestionLayout'];
- await build({stdin:{contents:exports.map(x=>'export * from "./src/'+x+'";').join('\n'),resolveDir:process.cwd(),loader:'ts'},outfile:output,bundle:true,platform:'node',format:'cjs',packages:'external',plugins:[{name:'stub-auth',setup(b){b.onResolve({filter:/services\/auth$/},()=>({path:'auth',namespace:'stub'}));b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export async function logout(){}'}));}}]});
- const {UiLanguageProvider,UiLanguageSwitch,PortalHeader,AdminSidebar,TestSetup,TeacherTestPicker,QuestionLayout,AnswerControl,translateUi,initialUiLanguage}=createRequire(import.meta.url)(output);
+ const exports=['services/i18n','components/PortalHeader','components/AdminSidebar','components/TestSetup','components/TeacherTestPicker','components/QuestionLayout','components/FolderPicker','components/TestCoverUpload','components/ListeningMediaEditor','components/HomeView'];
+ await build({stdin:{contents:exports.map(x=>'export * from "./src/'+x+'";').join('\n'),resolveDir:process.cwd(),loader:'ts'},outfile:output,bundle:true,platform:'node',format:'cjs',packages:'external',plugins:[{name:'stub-auth',setup(b){b.onResolve({filter:/services\/auth$/},()=>({path:'auth',namespace:'stub'}));b.onResolve({filter:/\?worker$/},()=>({path:'worker',namespace:'stub'}));b.onLoad({filter:/.*/,namespace:'stub'},args=>({contents:args.path==='worker'?'export default class CompressionWorker {}':'export async function logout(){}'}));}}]});
+ const {UiLanguageProvider,UiLanguageSwitch,PortalHeader,AdminSidebar,TestSetup,TeacherTestPicker,QuestionLayout,AnswerControl,translateUi,initialUiLanguage,FolderPicker,TestCoverUpload,ListeningMediaEditor,HomeView}=createRequire(import.meta.url)(output);
  const cookies=new CookieJar();
  const makeDom=(url:string)=>new JSDOM('<html><body><div id="root"></div></body></html>',{pretendToBeVisual:true,url,cookieJar:cookies});
  let dom=makeDom('https://ielts.vungocmanhcuong.id.vn/');
@@ -41,6 +42,24 @@ test('Vietnamese UI switch is explicit, persistent across student/admin origins 
   await act(async()=>switcher.click());
   assert.deepEqual(nav(),['Đề đầy đủ','Đề luyện từng phần','Tạo đề thi','Lịch sử làm bài','Từ vựng']);
   assert.equal(document.documentElement.lang,'vi');assert.equal(localStorage.getItem('ielts-studio:ui-language'),'vi');
+  assert.equal(document.querySelector('.intro-overview .portal-eyebrow')!.textContent,'LUYỆN IELTS · ĐỌC');
+  const navText=document.querySelector('#admin-navigation')!.textContent!;
+  for(const label of ['Tổng quan','Các thư mục','Người dùng và nội dung','Thiết kế website','Lưu trữ'])assert.ok(navText.includes(label),label);
+  const render=(component:any,props:any)=>renderToStaticMarkup(React.createElement(UiLanguageProvider,null,React.createElement(component,props)));
+  const folderMarkup=render(FolderPicker,{folders:[],value:'',onChange:noop});
+  assert.match(folderMarkup,/Thư mục/);assert.match(folderMarkup,/Chưa phân thư mục/);
+  const coverMarkup=render(TestCoverUpload,{test,busy:false,onUpload:async()=>{},onReset:noop,onNotify:noop});
+  assert.match(coverMarkup,/Chọn ảnh/);
+  const listening={...test,skill:'listening',audioFiles:Array.from({length:4},(_,i)=>({id:String(i),name:'Source audio '+i,url:'https://example.test/audio'+i+'.mp3'})),parts:[{...part,audio:'',audioStart:0,audioEnd:0}]};
+  const mediaMarkup=render(ListeningMediaEditor,{test:listening,onChange:noop,onUpload:async()=>{}});
+  assert.match(mediaMarkup,/4 bản ghi/);assert.doesNotMatch(mediaMarkup,/bản ghis/);
+  assert.match(mediaMarkup,/aria-label="Bản ghi cho phần 1"/);
+  assert.match(mediaMarkup,/Phần 1 bắt đầu tại/);
+  assert.match(mediaMarkup,/aria-label="Chuyển phần 1 lên trước"/);
+  assert.match(mediaMarkup,/aria-label="Chuyển phần 1 xuống sau"/);
+  assert.match(mediaMarkup,/Source audio 0/);
+  assert.equal(translateUi('vi','Individual part/section from a test'),'Luyện từng bài đọc hoặc phần nghe của một đề');
+
   assert.match(document.body.textContent!,/Thư viện đề|Quản lý thư viện/);
   assert.match(document.body.textContent!,/Chọn chế độ/);
   assert.match(document.body.textContent!,/Bắt đầu thi/);
