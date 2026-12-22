@@ -1,4 +1,4 @@
-import {equivalentIntegerWords,integerWordPolicy,type IntegerWordPolicy} from './cardinalAnswers';
+import {equivalentIntegerWords,integerWordPolicy,wordsNumber,type IntegerWordPolicy} from './cardinalAnswers';
 
 /** Compare well-defined formats, not meanings or similarly spelt words. */
 type Clock = { hour: number; minute: number; meridiem?: 'a' | 'p' };
@@ -109,11 +109,56 @@ function quantitySignature(s: string): string | null {
   return `measure:${unit}:${numberSignature(measured[1])}`;
 }
 
+/** Only these added equivalences use the new explicit number allowance.
+ * One number expression + the allowed number of ordinary unit words; extra
+ * tokens cannot be smuggled into the number or unit.
+ */
+function allowsNumberAndUnit(policy:IntegerWordPolicy|undefined,unitWords:number,numberWords=1){
+ return !!policy?.numberAllowed&&!policy.excluded&&!policy.digitsOnly&&!policy.wordsOnly
+   &&(policy.maxWords===undefined||unitWords<=policy.maxWords&&numberWords+unitWords<=policy.maxWords+1)
+   &&(policy.minWords===undefined||unitWords>=policy.minWords);
+}
+function integerQuantity(s:string){
+ const digit=/^(0|[1-9][0-9]{0,2})( ?)([a-z°%][a-z0-9°%/^ ]*)$/.exec(s);
+ if(digit){
+  const unit=digit[3];
+  return units.has(unit)&&(!!digit[2]||compactUnits.has(unit))?{amount:Number(digit[1]),unit,spoken:false,numberWords:1}:null;
+ }
+ // Match only a complete, recognized cardinal expression followed by a
+ // complete known unit, retaining the exact unit spelling/number.
+ for(const unit of units){
+  if(!s.endsWith(' '+unit))continue;
+  const words=s.slice(0,-unit.length-1),amount=wordsNumber(words);
+  if(amount!==null)return {amount,unit,spoken:true,numberWords:words.split(' ').length};
+ }
+ return null;
+}
+function equivalentIntegerQuantity(value:string,answer:string,policy?:IntegerWordPolicy){
+ const a=integerQuantity(answer),b=integerQuantity(value);
+ return !!a&&!!b&&a.spoken!==b.spoken&&a.unit===b.unit&&a.amount===b.amount
+   &&allowsNumberAndUnit(policy,b.unit.split(' ').length,b.numberWords);
+}
+function gbpAmount(s:string){
+ const prefix=new RegExp('^£ ?('+numberPattern+')$').exec(s);
+ const words=prefix?null:new RegExp('^('+numberPattern+') (pound|pounds)$').exec(s);
+ const amount=prefix?.[1]??words?.[1];
+ if(!amount||(amount.includes('.')&&!/\.\d{2}$/.test(amount)))return null;
+ const signature=numberSignature(amount);
+ if(words&&((/^[+−-]?1(?:\.00)?$/.test(signature))!==(words[2]==='pound')))return null;
+ return {amount:signature,symbol:!!prefix};
+}
+function equivalentPounds(value:string,answer:string,moneyHint:boolean,policy?:IntegerWordPolicy){
+ if(!moneyHint||!allowsNumberAndUnit(policy,1))return false;
+ const a=gbpAmount(answer),b=gbpAmount(value);
+ return !!a&&!!b&&a.symbol!==b.symbol&&a.amount===b.amount;
+}
+
 /** Called after exact source-variant and option-label checks, for a Reading or Listening text slot only. */
-export function structuredAnswerMatches(value: string, answer: string, clockHint = false, integerWords?:IntegerWordPolicy): boolean {
+export function structuredAnswerMatches(value: string, answer: string, clockHint = false, integerWords?:IntegerWordPolicy,moneyHint = false): boolean {
   if (equivalentClock(value, answer, clockHint)) return true;
   const date = dateSignature(answer);
   if (date !== null) return date === dateSignature(value);
+  if(!clockHint&&(equivalentPounds(value,answer,moneyHint,integerWords)||equivalentIntegerQuantity(value,answer,integerWords)))return true;
   const quantity = quantitySignature(answer);
   return quantity !== null ? quantity === quantitySignature(value) : groupedIntegerMatches(value, answer) ||
     (!clockHint&&(groupedYearsAgoMatches(value,answer,integerWords)||equivalentIntegerWords(value,answer,integerWords)));
@@ -121,7 +166,7 @@ export function structuredAnswerMatches(value: string, answer: string, clockHint
 
 /** Use only unmistakable wording, not generic mentions of a time or duration. */
 export function isClockPrompt(label: string | undefined): boolean {
-  return /\b(?:at what time|time of day|clock time|(?:arrival|departure) time|time of (?:arrival|departure))\b/i.test(label || '');
+  return /\b(?:at what time|time of day|clock time|(?:arrival|departure) time|time of (?:arrival|departure))\b/i.test(label || '')||/\b(?:book|schedule) (?:an? |the )?appointment at\s*:?\s*$/i.test(label||'');
 }
 
 /** A trusted inline label may be stored in the question layout instead of in the slot. */
@@ -135,7 +180,7 @@ export function textAnswerFormat(slot: { id?: string; label?: string }, question
       const prefix = questionHtml.slice(Math.max(0, placeholder.index - 300), placeholder.index)
         .split(/<\/?(?:p|td|th|li|div|br)\b[^>]*>/i).pop() || '';
       const text = prefix.replace(/<[^>]*>/g, ' ').replace(/<[^>]*$/, ' ').replace(/&nbsp;/gi, ' ').trim();
-      if (/\b(?:arrival time|departure time|time of (?:arrival|departure)|clock time|time of day)(?:\s*(?::|[-–]|is))?$/i.test(text)) return 'clock';
+      if (/\b(?:arrival time|departure time|time of (?:arrival|departure)|clock time|time of day|(?:book|schedule) (?:an? |the )?appointment at)(?:\s*(?::|[-–]|is))?$/i.test(text)) return 'clock';
       // Preprinted AM/PM is evidence this blank expects a clock, not permission
       // for an extra suffix. equivalentClock still requires the keyed meridiem.
       const fromAttribute = questionHtml.slice(placeholder.index + placeholder[0].length);
@@ -152,7 +197,35 @@ export function textAnswerFormat(slot: { id?: string; label?: string }, question
 }
 
 
-export type TextAnswerContext={format:'structured'|'clock';integerWords:IntegerWordPolicy};
+// Only local wording or the latest explicit standalone form subsection may
+// identify money. A weight in pounds must never be accepted as £.
+function moneyPrompt(slot:{id?:string;label?:string},html?:string){
+ const cue=/\b(?:costs?|prices?|fees?|fares?|charges?|payment|deposit|budget|rent|salary|wages?|amount payable)\b/i;
+ const weight=/\b(?:weight|weighs?|weighed|mass|heavy|load)\b/i;
+ const label=slot.label||'';
+ if(weight.test(label))return false;
+ if(cue.test(label))return true;
+ if(!slot.id||!html||!/^[\w-]+$/.test(slot.id))return false;
+ const match=new RegExp('data-slot\\s*=\\s*["\']'+slot.id+'["\']').exec(html);
+ if(!match)return false;
+ const pre=html.slice(0,match.index);
+ const local=pre.slice(-300).split(/<\/?(?:p|td|th|li|div|br)\b[^>]*>/i).pop()||'';
+ const plain=(s:string)=>s.replace(/<[^>]*>/g,' ').replace(/<[^>]*$/,' ').replace(/&nbsp;/gi,' ').trim();
+ const tailAfterAttribute=html.slice(match.index+match[0].length);
+ const endTag=tailAfterAttribute.indexOf('>');
+ const after=endTag<0?'':plain(tailAfterAttribute.slice(endTag+1,endTag+160).split(/<\/?(?:p|td|th|li|div|br)\b[^>]*>/i)[0]);
+ if(weight.test(plain(local))||weight.test(after))return false;
+ if(cue.test(plain(local)))return true;
+ // Only an immediately preceding bold-only paragraph heading qualifies;
+ // a later heading or group/instruction terminates the previous context.
+ const headings=Array.from(pre.matchAll(/<p\b[^>]*>\s*(?:<span\b[^>]*>\s*)?<strong>([^<>]+)<\/strong>\s*(?:<\/span>\s*)?<\/p>/gi));
+ const heading=headings.at(-1);
+ if(!heading||pre.slice((heading.index??0)+heading[0].length).length>1200)return false;
+ const tail=pre.slice((heading.index??0)+heading[0].length);
+ if(/\b(?:questions?\s+\d+|write\s+(?:no more than|one|two|three))\b/i.test(plain(tail)))return false;
+ return cue.test(plain(heading[1]))&&!weight.test(plain(heading[1]));
+}
+export type TextAnswerContext={format:'structured'|'clock';integerWords:IntegerWordPolicy;moneyHint?:boolean};
 export type StructuredAnswerFormat='structured'|'clock'|TextAnswerContext;
 
 /** Identical trusted text-slot selection for live grading and local editor previews. */
@@ -172,7 +245,7 @@ export function assessmentTextFormats(
   if(n!==undefined){
    const integerWords=integerWordPolicy(s,questionHtml);
    if(/^(?:matching|heading|multiple_choice|true_false|yes_no|map|diagram)/.test(kinds.get(s.numbers[0])||''))integerWords.excluded=true;
-   formats.set(n,{format:textAnswerFormat(s,questionHtml),integerWords});
+   formats.set(n,{format:textAnswerFormat(s,questionHtml),integerWords,...(moneyPrompt(s,questionHtml)?{moneyHint:true}:{})});
   }
  }
  return formats;

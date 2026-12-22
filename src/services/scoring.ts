@@ -57,7 +57,7 @@ export function answerMatches(response: string, key: QuestionKey, format?:Struct
       }
       return value === answer || (format !== undefined && structuredAnswerMatches(value, answer,
         (typeof format==='string'?format:format.format)==='clock',/^(?:matching|heading|multiple_choice|true_false|yes_no|map|diagram)/.test(key.kind||'')?{excluded:true}:
-          typeof format==='object'?format.integerWords:undefined));
+          typeof format==='object'?format.integerWords:undefined,typeof format==='object'&&format.moneyHint===true));
     });
 }
 

@@ -8,7 +8,7 @@ import {resolve,join} from 'node:path';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 
-test('assigned exam enforces all four dictionary/translation combinations and reports restored responses',async()=>{
+test('learner practice supports opt-in translation and assigned exams preserve the teacher tool gates',async()=>{
   const cache=resolve('node_modules/.cache');mkdirSync(cache,{recursive:true});
   const temp=mkdtempSync(join(cache,'teacher-tools-')),output=join(temp,'reader.cjs');
   const originalFetch=globalThis.fetch;
@@ -21,7 +21,8 @@ test('assigned exam enforces all four dictionary/translation combinations and re
     }]});
     const {TestWorkspace}=createRequire(import.meta.url)(output);
     const noop=()=>{};
-    for(const dictionary of [false,true])for(const translation of [true,false]){
+    const scenarios=[...([false,true] as const).flatMap(dictionary=>([false,true] as const).map(translation=>({mode:'exam' as const,teacherOptions:{dictionary,translation},dictionary,translation}))),{mode:'practice' as const,teacherOptions:undefined,dictionary:true,translation:true},{mode:'exam' as const,teacherOptions:undefined,dictionary:false,translation:false}];
+    for(const {mode,teacherOptions,dictionary,translation} of scenarios){
       const {window}=parseHTML('<html><body><div id="root"></div></body></html>');
       const getItem=()=>JSON.stringify({responses:{1:'filled',2:' '}});
       Object.assign(globalThis,{window,document:window.document,Node:window.Node,localStorage:{getItem,setItem:noop},IS_REACT_ACT_ENVIRONMENT:true});
@@ -32,19 +33,20 @@ test('assigned exam enforces all four dictionary/translation combinations and re
         if(path.includes('wiktionary'))return Response.json({en:[{definitions:[{definition:'To study.'}]}]});
         return Response.json({exists:true,word:'research',results:[{meanings:[{definition:'nghiên cứu',definition_lang:'vi'}]}]});
       };
+      const selectedWord=mode==='practice'?'study':'research';
       const questions=[1,2].map(number=>({number,kind:'fill_blank',answer:'',explanationHtml:''}));
-      const test={id:'r',title:'Reading',skill:'reading',status:'published',parts:[{id:'p',title:'Research',passageHtml:'<p>research</p>',questions,questionHtml:'<p>Question</p>',slots:{}}]};
+      const test={id:'r',title:'Reading',skill:'reading',status:'published',parts:[{id:'p',title:'Research',passageHtml:'<p>'+selectedWord+'</p>',questions,questionHtml:'<p>Question</p>',slots:{}}]};
       const root=createRoot(document.getElementById('root')!);
       const click=async(el:Element)=>act(async()=>{el.dispatchEvent(new window.Event('click',{bubbles:true}));});
       try{
-        await act(async()=>root.render(React.createElement(TestWorkspace,{test,teacherOptions:{dictionary,translation},onAnswered:(count:number)=>counts.push(count),mode:'exam',sessionId:'attempt',initialDurationMinutes:40,profile:{id:'guest'},onSessionActive:noop,onHistorySaved:noop,onReturnToLibrary:noop,onSaveVocabulary:noop,onNotify:noop})));
+        await act(async()=>root.render(React.createElement(TestWorkspace,{test,teacherOptions,onAnswered:(count:number)=>counts.push(count),mode,sessionId:'attempt',initialDurationMinutes:40,profile:{id:'guest'},onSessionActive:noop,onHistorySaved:noop,onReturnToLibrary:noop,onSaveVocabulary:noop,onNotify:noop})));
         assert.deepEqual(counts,[1]);
         assert.equal(document.querySelector('[aria-label="Dictionary"]')!.hasAttribute('disabled'),!dictionary);
-        assert.equal(document.querySelector('.app')!.getAttribute('translate'),translation?null:'no');
+        assert.equal(document.querySelector('.app')!.getAttribute('translate'),teacherOptions?.translation===false?'no':null);
         const selectResearch=async()=>{
           const passage=document.querySelector('.passage-pane p')!,node=passage.firstChild!;
-          const range={commonAncestorContainer:node,startContainer:node,startOffset:0,toString:()=>'research',getBoundingClientRect:()=>({left:10,top:80}),cloneRange:()=>({selectNodeContents:noop,setEnd:noop,toString:()=>''})};
-          window.getSelection=()=>({isCollapsed:false,rangeCount:1,getRangeAt:()=>range,toString:()=>'research'} as any);
+          const range={commonAncestorContainer:node,startContainer:node,startOffset:0,toString:()=>selectedWord,getBoundingClientRect:()=>({left:10,top:80}),cloneRange:()=>({selectNodeContents:noop,setEnd:noop,toString:()=>''})};
+          window.getSelection=()=>({isCollapsed:false,rangeCount:1,getRangeAt:()=>range,toString:()=>selectedWord} as any);
           await act(async()=>{passage.dispatchEvent(new window.Event('mouseup',{bubbles:true}));});
           return [...document.querySelectorAll<HTMLButtonElement>('.selection-tools button')];
         };
@@ -55,6 +57,9 @@ test('assigned exam enforces all four dictionary/translation combinations and re
         if(translation){
           await click(tools.find(b=>b.textContent==='Translate')!);
           const modal=document.querySelector('dialog[aria-label="Vietnamese translation"]')!;
+          assert.match(modal.textContent!,/third-party translation service/);
+          assert.ok(!fetched.some(u=>u.includes('mymemory')));
+          await click([...modal.querySelectorAll('button')].find(b=>b.textContent==='Send for translation')!);
           assert.match(modal.textContent!,/nghiên cứu/);
           await click(modal.querySelector('button')!);tools=await selectResearch();
         }

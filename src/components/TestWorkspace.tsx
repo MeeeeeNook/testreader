@@ -675,6 +675,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
   };
 
   const dictionaryEnabled=teacherOptions?.dictionary ?? (mode!=='exam'||scored);
+  const translationEnabled=teacherOptions?.translation ?? (mode==='practice'||scored||initialSolution);
   const englishOnly=teacherOptions?.translation===false;
   const openSelectionDictionary=(saveIntent:boolean)=>{
     if(!selectionBox)return;
@@ -937,7 +938,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
         </footer>
       </main>
 
-      {teacherOptions?.translation&&translationText&&<SelectionTranslation text={translationText} onClose={()=>setTranslationText('')}/>}
+      {translationEnabled&&translationText&&<SelectionTranslation text={translationText} onClose={()=>setTranslationText('')}/>}
       {dictionaryEnabled&&dictionaryWord!==null&&<DictionaryPanel englishOnly={englishOnly} initialWord={dictionaryWord} sourceContext={dictionaryContext} saveIntent={dictionarySaveIntent} onClose={()=>setDictionaryWord(null)} onSave={onSaveVocabulary}/>}
       {showExport&&<ExportDialog test={test} onClose={()=>setShowExport(false)} loadTranscripts={async()=>{if(isPreview)return Object.fromEntries(test.parts.map(p=>[p.id,p.passageHtml]));if(Object.keys(transcripts).length)return transcripts;const data=await assessmentRequest('/api/test-review',{...submissionPayload(),mode:'practice'});setTranscripts(data.transcripts||{});return data.transcripts||{};}} loadKeys={async()=>{if(isPreview)return Object.fromEntries(test.parts.flatMap(p=>p.questions.map(q=>[q.number,q])));const data=await assessmentRequest('/api/test-review',{...submissionPayload(),mode:'practice'});return data.keys||{};}}/>}
       {/* Floating Selection Tools */}
@@ -950,9 +951,9 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
         >
           <button onClick={handleSelectionHighlight}>Highlight</button>
           <button onClick={handleSelectionNote}>Note</button>
-          <button disabled={teacherOptions?.dictionary===false} onClick={handleSelectionWord}>Save word</button>
-          <button disabled={teacherOptions?.dictionary===false} onClick={handleSelectionDictionary}>Dictionary</button>
-          {teacherOptions?.translation&&<button onClick={()=>{setTranslationText(selectionBox.text);setSelectionBox(null);}}>Translate</button>}
+          <button disabled={!dictionaryEnabled} onClick={handleSelectionWord}>Save word</button>
+          <button disabled={!dictionaryEnabled} onClick={handleSelectionDictionary}>Dictionary</button>
+          {translationEnabled&&<button onClick={()=>{setTranslationText(selectionBox.text);setSelectionBox(null);}}>Translate</button>}
         </div>
       )}
 
@@ -1185,14 +1186,15 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
 function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
   const [translation,setTranslation]=useState('');
   const [error,setError]=useState('');
-  const [retry,setRetry]=useState(0);
+  const [request,setRequest]=useState(0);
   useEffect(()=>{
+    if(!request)return;
     const controller=new AbortController();
     setTranslation('');setError('');
     async function translate(){
       if(new TextEncoder().encode(text).length>500)throw Error('Select a shorter passage to translate.');
       const query=new URLSearchParams({q:text,langpair:'en|vi'});
-      const response=await fetch('https://api.mymemory.translated.net/get?'+query,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])});
+      const response=await fetch('https://api.mymemory.translated.net/get?'+query,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])});
       if(!response.ok)throw Error('Translation is unavailable. Please retry.');
       const data=await response.json();
       if(Number(data.responseStatus)!==200||typeof data.responseData?.translatedText!=='string'||!data.responseData.translatedText.trim())throw Error('Translation is unavailable. Please retry.');
@@ -1200,11 +1202,11 @@ function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
     }
     void translate().catch(e=>{if(!controller.signal.aborted)setError(e.message||'Translation is unavailable.');});
     return ()=>controller.abort();
-  },[text,retry]);
+  },[text,request]);
   return <Modal label="Vietnamese translation" className="reading-display-dialog" onClose={onClose}>
     <div className="studio-modal-heading"><h2>Vietnamese translation</h2><button className="quiet-button" onClick={onClose}>Close</button></div>
     <blockquote>{text}</blockquote>
-    {error?<p role="alert">{error} <button className="quiet-button" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>:<p role="status" lang={translation?'vi':'en'}>{translation||'Translating…'}</p>}
+    {!request?<><p>Sending this selection shares it with MyMemory, a third-party translation service.</p><button className="studio-primary" onClick={()=>setRequest(1)}>Send for translation</button></>:error?<p role="alert">{error} <button className="quiet-button" onClick={()=>setRequest(n=>n+1)}>Retry</button></p>:<p role="status" lang={translation?'vi':'en'}>{translation||'Translating…'}</p>}
     <small>Translation by MyMemory</small>
   </Modal>;
 }

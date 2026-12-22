@@ -64,7 +64,7 @@ test('explicit form constraints preserve existing alternate keys and distinguish
   assert.ok(!answerMatches('eight',{answer:'8'}, {format:'structured',integerWords:policy}));
  }
  const one=integerWordPolicy(id('Group size'),'<p>Write ONE WORD AND/OR A NUMBER for each answer.</p>'+blank('a'));
- assert.deepEqual(one,{maxWords:1});
+ assert.deepEqual(one,{maxWords:1,numberAllowed:true});
  const numbers=integerWordPolicy(id('Group size'),'<p>Write ONE NUMBER ONLY for each answer.</p>'+blank('a'));
  assert.ok(answerMatches('eight',{answer:'8'}, {format:'structured',integerWords:numbers}));
  const words=integerWordPolicy(id('Group size'),'<p>Write ONE WORD ONLY.</p>'+blank('a'));

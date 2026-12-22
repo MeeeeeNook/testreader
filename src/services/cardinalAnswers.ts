@@ -1,5 +1,5 @@
 /** Deliberately bounded English cardinals: no names, fuzzy spelling, signs, units or decimals. */
-export type IntegerWordPolicy={excluded?:boolean;digitsOnly?:boolean;wordsOnly?:boolean;maxWords?:number;minWords?:number};
+export type IntegerWordPolicy={excluded?:boolean;digitsOnly?:boolean;wordsOnly?:boolean;maxWords?:number;minWords?:number;numberAllowed?:boolean};
 
 const small=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
 const tens=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
@@ -9,7 +9,7 @@ function underHundred(value:string):number|null {
  const m=/^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](one|two|three|four|five|six|seven|eight|nine))?$/.exec(value);
  return m?tens.indexOf(m[1])*10+(m[2]?small.indexOf(m[2]):0):null;
 }
-function wordsNumber(value:string):number|null {
+export function wordsNumber(value:string):number|null {
  const m=/^(one|two|three|four|five|six|seven|eight|nine) hundred(?: (?:and )?([a-z]+(?:[ -][a-z]+)?))?$/.exec(value);
  if(!m)return underHundred(value);
  if(!m[2])return small.indexOf(m[1])*100;
@@ -44,6 +44,7 @@ function rules(instructions:string):IntegerWordPolicy {
  const word=/\b(no more than\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|[1-9]|10)\s+words?/i.exec(instructions);
  if(word)policy.maxWords=/^\d+$/.test(word[2])?Number(word[2]):spellings.indexOf(word[2].toLowerCase())+1;
  const numberAllowed=/\b(?:and\s*\/\s*or|and|or|plus)\s+(?:a|one|[1-9])?\s*(?:numbers?|digits?|figures?|numerals?)\b/i.test(instructions);
+ if(numberAllowed)policy.numberAllowed=true;
  if(word&&!numberAllowed&&(/\bwords?\s+only\b/i.test(instructions)||word[1])){
   policy.wordsOnly=true;
   if(!word[1]&&policy.maxWords!==undefined)policy.minWords=policy.maxWords;
