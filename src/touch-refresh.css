@@ -91,3 +91,12 @@
 .catalog-skeleton .skeleton-card b+b{width:55%}
 @media (prefers-reduced-motion:no-preference){.catalog-skeleton .skeleton-card i,.catalog-skeleton .skeleton-card b{animation:skeleton-pulse 1.2s ease-in-out infinite alternate}}
 @keyframes skeleton-pulse{from{opacity:1}to{opacity:.55}}
+
+/* Narrow phones: keep the test name readable without shrinking tap targets. */
+@media (max-width:360px){
+  .app .reader-toolbar{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 8px}
+  .app .reader-toolbar .reader-back{width:44px;justify-content:center}
+  .app .reader-toolbar .reader-test-heading small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .app .reader-toolbar .reader-actions{grid-column:1/-1;width:100%;justify-content:flex-end}
+  .app .reader-toolbar .reader-clock{margin-right:auto}
+}

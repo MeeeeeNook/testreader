@@ -32,7 +32,7 @@ export function knownListeningPlayback(test:Scope):{parts:EditablePart[];blocked
  }
  return {parts:blocked.length?parts:test.parts,blocked};
 }
-type PlaybackPart=EditablePart&{knownWrongListeningPart?:number;knownWrongListeningTestId?:string};
+type PlaybackPart=EditablePart&{knownWrongListeningPart?:number;knownWrongListeningTestId?:string;knownWrongListeningSectionId?:string};
 /** Presentation-only clone, never passed to owner saves or assessment keys. */
 export function prepareKnownListeningAudio<T extends Scope>(test:T):T{
  if(test.skill!=='listening')return test;
@@ -40,7 +40,7 @@ export function prepareKnownListeningAudio<T extends Scope>(test:T):T{
  let changed=false;
  const parts=test.parts.map((part,i):PlaybackPart=>{
   const issue=affected.get(part.id);
-  if(issue){changed=true;return {...part,audio:'',knownWrongListeningPart:issue.position,knownWrongListeningTestId:issue.sourceTestId};}
+  if(issue){changed=true;return {...part,audio:'',knownWrongListeningPart:issue.position,knownWrongListeningTestId:issue.sourceTestId,knownWrongListeningSectionId:issue.sourceSectionId};}
   const source=test.sourceSections?.[i];
   const id=source?.testId||test.sourceTestId||test.id;
   const section=source?.sectionId||test.sectionIds?.[i]||part.id;
@@ -53,7 +53,7 @@ export function prepareKnownListeningAudio<T extends Scope>(test:T):T{
  return changed?{...test,parts}:test;
 }
 export function playableKnownListeningParts(parts:EditablePart[]|undefined){
- const warning=(parts as PlaybackPart[]|undefined)?.filter(part=>part.knownWrongListeningPart&&!part.audio).map(part=>({position:part.knownWrongListeningPart!,sourceTestId:part.knownWrongListeningTestId}))||[];
+ const warning=(parts as PlaybackPart[]|undefined)?.filter(part=>part.knownWrongListeningPart&&!part.audio).map(part=>({position:part.knownWrongListeningPart!,sourceTestId:part.knownWrongListeningTestId,sourceSectionId:part.knownWrongListeningSectionId}))||[];
  return {parts:warning.length?parts?.filter(part=>!((part as PlaybackPart).knownWrongListeningPart&&!part.audio)):parts,warning};
 }
 export function knownListeningNotice(blocked:ReadonlyArray<{position:number}>){
@@ -72,15 +72,37 @@ const cambridge17Fallbacks=new Map([
  ['test_99c33455-e08d-4fcc-850a-8ee85057a25b',3],
  ['test_ab94ffc4-46b9-4475-b911-e1f7d58efdb1',4],
 ]);
-export function knownListeningFallbackLinks(blocked:ReadonlyArray<{sourceTestId?:string;position?:number}>){
- const numbers=new Set<number>();
- for(const b of blocked){const number=cambridge17Fallbacks.get(b.sourceTestId||'');if(number)numbers.add(number);}
- const links=[...numbers].sort().map(number=>({title:'Cambridge IELTS 17 Listening Test '+number,url:'https://engnovate.com/ielts-listening-tests/cambridge-ielts-17-academic-listening-test-'+number+'/'}));
- if(blocked.some(b=>b.sourceTestId==='test_d2e72025-b3d5-4900-bee8-e8b483262572'&&b.position===2))
-  links.push({title:'IELTS Vol 5 Academic Listening Test 4 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-5-academic-listening-test-4/'});
- if(blocked.some(b=>b.sourceTestId==='test_7eabd359-7647-4cbb-83fd-77170ff85237'&&b.position===2))
-  links.push({title:'IELTS Vol 2 Academic Listening Test 8 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-2-academic-listening-test-8/'});
- if(blocked.some(b=>b.sourceTestId==='test_bb17a9c6-b38d-4f19-9e92-bb9db7b0b113'&&b.position===4))
-  links.push({title:'Cambridge IELTS 18 Listening Test 2 · Part 4',url:'https://engnovate.com/ielts-listening-tests/cambridge-ielts-18-academic-listening-test-2/'});
- return links;
+export type KnownListeningFallbackIssue={sourceTestId?:string;sourceSectionId?:string;position?:number};
+type FallbackLink={title:string;url:string;source:'Cambridge'|'Engnovate'};
+
+function originalPart(b:KnownListeningFallbackIssue){
+ // Derived exams may display a source part at a different position. Prefer
+ // its preserved source section; only use position for older presentation data.
+ if(b.sourceSectionId!==undefined){
+  const match=/^p([0-3])$/.exec(b.sourceSectionId);
+  return match?Number(match[1])+1:undefined;
+ }
+ return Number.isInteger(b.position)?b.position:undefined;
+}
+export function knownListeningFallbackLinks(blocked:ReadonlyArray<KnownListeningFallbackIssue>){
+ const links=new Map<string,FallbackLink>();
+ for(const b of blocked){
+  const part=originalPart(b);
+  const id=b.sourceTestId||'';
+  const number=cambridge17Fallbacks.get(id);
+  // Public publisher QR redirects, verified to resolve to that exact MP3.
+  // These must remain deliberate external navigation, never embedded or copied.
+  let link:FallbackLink|undefined;
+  if(number&&part!==undefined&&part>=2&&part<=4){
+   link={title:'Cambridge IELTS 17 Listening Test '+number+' · Part '+part,url:'https://www.cambridge.org/ELT_IELTS17_t'+number+'_audio'+part,source:'Cambridge'};
+  }else if(id==='test_bb17a9c6-b38d-4f19-9e92-bb9db7b0b113'&&part===4){
+   link={title:'Cambridge IELTS 18 Listening Test 2 · Part 4',url:'https://www.cambridge.org/ELT_IELTS18_t2_audio4',source:'Cambridge'};
+  }else if(id==='test_d2e72025-b3d5-4900-bee8-e8b483262572'&&part===2){
+   link={title:'IELTS Vol 5 Academic Listening Test 4 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-5-academic-listening-test-4/#ielts-listening-part-announcement-2',source:'Engnovate'};
+  }else if(id==='test_7eabd359-7647-4cbb-83fd-77170ff85237'&&part===2){
+   link={title:'IELTS Vol 2 Academic Listening Test 8 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-2-academic-listening-test-8/#ielts-listening-part-announcement-2',source:'Engnovate'};
+  }
+  if(link)links.set(link.url,link);
+ }
+ return [...links.values()].sort((a,b)=>a.title.localeCompare(b.title));
 }

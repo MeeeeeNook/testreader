@@ -22,6 +22,8 @@ test('only exact proven wrong audio by test, source section and exact full URL i
  assert.equal(knownListeningPlayback(mini).blocked.length,1);
  const mixed={...data,id:'custom',sourceSections:[{testId:id,sectionId:'p3'}],parts:[{...make(0),id:'p0'}]};
  assert.equal(knownListeningPlayback(mixed).blocked.length,1);
+ const mixedWarning=playableKnownListeningParts(prepareKnownListeningAudio(mixed).parts).warning;
+ assert.equal(knownListeningFallbackLinks(mixedWarning)[0]?.url,'https://www.cambridge.org/ELT_IELTS17_t1_audio4');
 });
 test('playback clone removes only wrong urls; questions and practice choices remain; exact Part 1 still plays',()=>{
  const prepared=prepareKnownListeningAudio(data);
@@ -36,7 +38,7 @@ test('playback clone removes only wrong urls; questions and practice choices rem
  const other={...data,id:vol,parts:[0,1,2,3].map(i=>({...make(i),audio:i<2?volWrong:corrected}))};
  const player=playableKnownListeningParts(prepareKnownListeningAudio(other).parts);
  assert.deepEqual(player.parts?.map(p=>p.position),[1,3,4]);
- assert.deepEqual(player.warning,[{position:2,sourceTestId:vol}]);
+ assert.deepEqual(player.warning,[{position:2,sourceTestId:vol,sourceSectionId: 'p1'}]);
 });
 
 test('Cambridge 18 Test 2 suppresses only the verified mismatched Part 4 recording',()=>{
@@ -69,5 +71,5 @@ test('VOL 2 Test 8 suppresses only incorrect Part 2 driving-licence track',()=>{
  assert.equal(source.parts[1].audio,driving);
  assert.deepEqual(knownListeningPlayback({...source,id:'other'}).blocked,[]);
  assert.deepEqual(knownListeningPlayback({...source,parts:source.parts.map(p=>({...p,audio:corrected}))}).blocked,[]);
- assert.deepEqual(knownListeningFallbackLinks(found.blocked),[{title:'IELTS Vol 2 Academic Listening Test 8 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-2-academic-listening-test-8/'}]);
+ assert.deepEqual(knownListeningFallbackLinks(found.blocked),[{title:'IELTS Vol 2 Academic Listening Test 8 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-2-academic-listening-test-8/#ielts-listening-part-announcement-2',source:'Engnovate'}]);
 });
