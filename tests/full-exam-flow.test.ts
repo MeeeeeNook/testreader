@@ -31,8 +31,9 @@ test('shared full exam loads missing catalog tests, works for guests and signs i
  assert.doesNotMatch(document.body.textContent!,/A linked test is unavailable/);
  assert.doesNotMatch(document.body.textContent!,/Sign in to continue/);
  await click('Start full test');assert.equal(document.querySelector('[data-stage]')?.getAttribute('data-stage'),'listening');
+ assert.equal(document.querySelector('.full-exam-stagebar'),null);
  await click('Finish listening');assert.equal((globalThis as any).__fullExamCalls.length,0);assert.match(document.body.textContent!,/Listening complete/);assert.equal(JSON.parse([...values.values()][0]).stage,'reading');
- await click('Start Reading');await click('Finish reading');assert.equal(notices.at(-1),'Temporary grading failure');assert.equal((globalThis as any).__fullExamHistory.length,0);assert.equal(document.querySelector('[data-stage]')?.getAttribute('data-stage'),'reading');
+ await click('Start Reading');assert.equal(document.querySelector('.full-exam-stagebar'),null);await click('Finish reading');assert.equal(notices.at(-1),'Temporary grading failure');assert.equal((globalThis as any).__fullExamHistory.length,0);assert.equal(document.querySelector('[data-stage]')?.getAttribute('data-stage'),'reading');
  await click('Finish reading');assert.match(document.body.textContent!,/Two skills/);assert.match(document.body.textContent!,/30 \/ 40/);assert.match(document.body.textContent!,/35 \/ 40/);assert.equal((globalThis as any).__fullExamHistory.length,0,'guest grades are not written into account history');
  (globalThis as any).__fullExamUser={uid:'learner'};
  await act(async()=>root.render(React.createElement(FullExamView,{...props,key:'learner',profile:{id:'learner'}})));

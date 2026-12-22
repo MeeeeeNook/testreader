@@ -34,12 +34,14 @@ test('teacher link opens for a guest, resumes Reading after reload, and submits 
   const ordinaryDraft=JSON.stringify({version:1,id:'normal',listening:'different',reading:'different',stage:'listening'});
   local.setItem('ielts:full-exam:v1:guest',ordinaryDraft);
   const calls:{action:string;body:any}[]=[];
+  let rejectProgress=true;
   globalThis.fetch=async(url,init)=>{
     const action=String(url).split('/').pop()!,body=JSON.parse(String(init?.body));calls.push({action,body});
     assert.equal(body.exam,'room');
     if(action==='open')return Response.json({title:'Assigned class test',listening:'audio',reading:'text',options:{tabs:true,fullscreen:false,translation:false,dictionary:false}});
     if(action==='finish')return Response.json({listening:{result:{correct:15,total:40,rows:[]},band:5},reading:{result:{correct:25,total:40,rows:[]},band:6}});
     assert.ok(['join','progress'].includes(action));
+    if(action==='progress'&&rejectProgress)throw Error('Temporary network offline');
     return Response.json({ok:true});
   };
   const {FullExamView}=createRequire(import.meta.url)(out),notices:string[]=[];
@@ -54,6 +56,12 @@ test('teacher link opens for a guest, resumes Reading after reload, and submits 
     document.querySelector('input')!.value='Minh';
     await submitName();
     assert.equal(document.querySelector('[data-skill]')?.getAttribute('data-skill'),'listening');
+    assert.equal(document.querySelector('.full-exam-stagebar'),null);
+    assert.doesNotMatch(document.body.textContent!,/Your teacher sees your progress/);
+    assert.match(document.querySelector('[role="status"]')?.textContent||'',/No connection.*answers are saved here/);
+    rejectProgress=false;
+    await act(async()=>window.dispatchEvent(new window.Event('online')));
+    assert.doesNotMatch(document.body.textContent!,/No connection/);
     await click('Finish listening');
     assert.match(document.body.textContent!,/Listening complete/);
     assert.equal(calls.filter(c=>c.action==='finish').length,0);
@@ -63,7 +71,7 @@ test('teacher link opens for a guest, resumes Reading after reload, and submits 
     await render();assert.match(document.body.textContent!,/Minh/);await submitName();
     assert.match(document.body.textContent!,/Listening complete/);
     assert.equal(calls.filter(c=>c.action==='join').at(-1)!.body.secret,secret);
-    await click('Start Reading');await click('Finish reading');
+    await click('Start Reading');assert.equal(document.querySelector('.full-exam-stagebar'),null);await click('Finish reading');
     assert.match(document.body.textContent!,/15 \/ 40/);assert.match(document.body.textContent!,/25 \/ 40/);
     assert.equal(local.getItem('ielts:full-exam:v1:guest'),ordinaryDraft);
     assert.ok(calls.some(c=>c.action==='progress'&&c.body.stage==='reading'&&c.body.answered===25));
