@@ -962,7 +962,7 @@ export default function App() {
       case "home": return false ? "Trang chủ" : "Home";
       case "practice": return "Practice Test";
       case "full": return "Full Test";
-      case "full-exam": return "Create full test";
+      case "full-exam": return new URLSearchParams(window.location.search).get("exam") ? "Test from your teacher" : "Create full test";
       case "teacher-tests": return "Teacher tests";
       case "knowledge": return false ? "Chia sẻ kiến thức" : "Learning guides";
       case "forum": return "Forum";

@@ -281,11 +281,11 @@
 .teacher-exam-create h2 small{font-weight:400;color:var(--muted,#5f6b65);font-size:.9rem}
 .teacher-exam-create>.studio-panel>p{margin:0 0 .8rem;color:var(--muted,#5f6b65)}
 .teacher-exam-create .studio-field{display:grid;gap:.4rem;font-weight:600}
-.teacher-exam-create .studio-field input{min-height:44px;border:1px solid #b9c1bc;border-radius:.5rem;padding:0 .75rem;font:inherit;font-weight:400}
+.teacher-exam-create .studio-field input{min-height:44px;border:1px solid #b9c1bc;border-radius:.5rem;padding:0 .75rem;font:inherit;font-size:16px;font-weight:400}
 .teacher-create-button{min-height:52px;font-size:1.05rem}
 .teacher-pick{display:grid;gap:.8rem}
 .teacher-pick-search{display:flex;align-items:center;gap:.5rem;border:1px solid #b9c1bc;border-radius:.6rem;padding:0 .75rem;min-height:46px;background:#fff}
-.teacher-pick-search input{flex:1;border:0;outline:0;font:inherit;min-height:44px;background:transparent}
+.teacher-pick-search input{flex:1;border:0;outline:0;font:inherit;font-size:16px;min-height:44px;background:transparent}
 .teacher-pick-series{display:flex;gap:.45rem;overflow-x:auto;padding-bottom:.2rem;scrollbar-width:thin}
 .teacher-pick-series button,.teacher-segment button{flex:0 0 auto;min-height:40px;padding:0 .9rem;border:1px solid #c9d1cc;border-radius:999px;background:#fff;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem}
 .teacher-pick-series button[aria-pressed=true],.teacher-segment button[aria-pressed=true]{background:var(--teal,#0f6b5c);border-color:var(--teal,#0f6b5c);color:#fff}
@@ -366,7 +366,7 @@
 .teacher-entry-rules li{display:flex;gap:.6rem;align-items:flex-start;font-size:.92rem;line-height:1.45}
 .teacher-entry-rules li>svg{flex:0 0 auto;margin-top:.1rem;color:var(--muted,#5f6b65)}
 .teacher-entry-rules li.on>svg{color:var(--teal,#0f6b5c)}
-.teacher-entry input{min-height:48px}
+.teacher-entry input{min-height:48px;font-size:16px}
 .teacher-entry .studio-actions button{min-height:50px}
 .teacher-entry .studio-actions button[type=submit]{flex:1 1 12rem;font-size:1.05rem}
 .teacher-entry-name,.teacher-entry-tip{margin:0}
