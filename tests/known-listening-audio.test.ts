@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {EditablePart,EditableTest} from '../src/types';
-import {knownListeningExamNotice,knownListeningPlayback,playableKnownListeningParts,prepareKnownListeningAudio} from '../src/services/knownListeningAudio';
+import {knownListeningFallbackLinks,knownListeningExamNotice,knownListeningPlayback,playableKnownListeningParts,prepareKnownListeningAudio} from '../src/services/knownListeningAudio';
 
 const id='test_f870738c-722c-4af9-b0fb-7184b894bd4d';
 const vol='test_d2e72025-b3d5-4900-bee8-e8b483262572';
@@ -56,4 +56,18 @@ test('Cambridge 18 Test 2 suppresses only the verified mismatched Part 4 recordi
  assert.deepEqual(knownListeningPlayback(repaired).blocked,[]);
  const mini={...source,id:'mini',sourceTestId:test2,sectionIds:['p3'],parts:[source.parts[3]]};
  assert.equal(knownListeningPlayback(mini).blocked.length,1);
+});
+
+test('VOL 2 Test 8 suppresses only incorrect Part 2 driving-licence track',()=>{
+ const id='test_7eabd359-7647-4cbb-83fd-77170ff85237';
+ const driving=host+'65181cbfc940b2575e245f5595233db7b4164de2a071d07e7045e68098df4209.mp3';
+ const source={...data,id,parts:data.parts.map((p,i)=>({...p,audio:i===1?driving:corrected}))};
+ const found=knownListeningPlayback(source);
+ assert.deepEqual(found.parts.map(p=>p.id),['p0','p2','p3']);
+ assert.deepEqual(found.blocked.map(p=>p.position),[2]);
+ assert.equal(prepareKnownListeningAudio(source).parts[1].audio,'');
+ assert.equal(source.parts[1].audio,driving);
+ assert.deepEqual(knownListeningPlayback({...source,id:'other'}).blocked,[]);
+ assert.deepEqual(knownListeningPlayback({...source,parts:source.parts.map(p=>({...p,audio:corrected}))}).blocked,[]);
+ assert.deepEqual(knownListeningFallbackLinks(found.blocked),[{title:'IELTS Vol 2 Academic Listening Test 8 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-2-academic-listening-test-8/'}]);
 });

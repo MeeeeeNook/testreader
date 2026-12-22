@@ -3,6 +3,8 @@ import type {EditablePart,EditableTest} from '../types';
 const media='https://pub-1a6e1069d8aa4ec9a74f261b176b5489.r2.dev/audio/';
 type KnownAudio={digest:string;sections:readonly string[]};
 const cases:Readonly<Record<string,KnownAudio>>={
+ // VOL 2 Test 8 Part 2 expects Moving Office; this exact learner file discusses driving licences.
+ 'test_7eabd359-7647-4cbb-83fd-77170ff85237':{digest:'65181cbfc940b2575e245f5595233db7b4164de2a071d07e7045e68098df4209',sections:['p1']},
  // Cambridge 18 Test 2 Part 4 shares Test 1's elephant recording; Test 2 asks about pockets.
  'test_bb17a9c6-b38d-4f19-9e92-bb9db7b0b113':{digest:'9b806549dff81227f54bf62e6233f3cac848ce1840ce11343a3ac64726807a35',sections:['p3']},
  'test_f870738c-722c-4af9-b0fb-7184b894bd4d':{digest:'3c83c31767cf4feed5481b2e5daa463bc5c548b566733eee2ea61b5609dea29b',sections:['p1','p2','p3']},
@@ -76,5 +78,7 @@ export function knownListeningFallbackLinks(blocked:ReadonlyArray<{sourceTestId?
  const links=[...numbers].sort().map(number=>({title:'Cambridge IELTS 17 Listening Test '+number,url:'https://engnovate.com/ielts-listening-tests/cambridge-ielts-17-academic-listening-test-'+number+'/'}));
  if(blocked.some(b=>b.sourceTestId==='test_d2e72025-b3d5-4900-bee8-e8b483262572'&&b.position===2))
   links.push({title:'IELTS Vol 5 Academic Listening Test 4 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-5-academic-listening-test-4/'});
+ if(blocked.some(b=>b.sourceTestId==='test_7eabd359-7647-4cbb-83fd-77170ff85237'&&b.position===2))
+  links.push({title:'IELTS Vol 2 Academic Listening Test 8 · Part 2',url:'https://engnovate.com/ielts-listening-tests/ielts-vol-2-academic-listening-test-8/'});
  return links;
 }
