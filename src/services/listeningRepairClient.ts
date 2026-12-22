@@ -1,3 +1,4 @@
+import {parseVietnameseReview,repairVietnameseEmphasis} from './cambridgeVietnameseRepair';
 import {moveQ3Test12TranscriptSentence,q3Test12TranscriptMove} from './q3Test12TranscriptMove';
 import {doc,FieldPath,getDocFromServer,runTransaction,type DocumentReference,type DocumentSnapshot} from 'firebase/firestore';
 import {auth,db} from '../firebase';
@@ -26,7 +27,7 @@ async function readPlan(testId:string,edits:ListeningEdit[],read:Reader){
   return [id,p.data()] as const;
  })));
  const keys=k.data();
- if(edits.some(e=>e.field==='q3Test12TranscriptMove')&&keys.testId!==testId)throw Error('The exact Test 12 key document has changed.');
+ if(edits.some(e=>e.field==='q3Test12TranscriptMove'||e.field==='cambridgeVietnameseRepair')&&keys.testId!==testId)throw Error('The exact private key document has changed.');
  const plan=planListeningRepairs(edits,meta,parts as Parameters<typeof planListeningRepairs>[2],keys,readingPatchHtmlPolicy.isTextOnly);
  return {meta,metaRef,keyRef,refs,plan};
 }
@@ -156,4 +157,18 @@ export async function draftQ3Test12ListeningTranscriptMove(){
   {...common,sectionId:to,before:before2,after:moved.part2,audioSnapshot:q3RecordingSnapshot(part2)},
   {...common,sectionId:from,before:before3,after:moved.part3,audioSnapshot:q3RecordingSnapshot(part3)},
  ]}));
+}
+
+export async function draftCambridgeVietnameseRepair(raw:string):Promise<ListeningBatch>{
+ const uid=owner(),targets=parseVietnameseReview(raw);
+ const edits=await Promise.all(targets.map(async ({testId,sectionId,edits:translationEdits})=>{
+  const [m,k]=await Promise.all([getDocFromServer(doc(db,'tests',testId)),getDocFromServer(doc(db,'test_keys',testId))]);
+  owner(uid);
+  const meta=m.data(),keys=k.data(),before=keys?.transcripts?.[sectionId];
+  if(meta?.id!==testId||meta.skill!=='listening'||meta.status!=='published'||meta.deletedAt!=null||
+    keys?.testId!==testId||typeof before!=='string')throw Error('The reviewed Cambridge Part 1 source is missing.');
+  return {testId,sectionId,baselineUpdatedAt:meta.updatedAt,field:'cambridgeVietnameseRepair',translationEdits,before,
+   after:repairVietnameseEmphasis(before,translationEdits),evidence:translationEdits.length+' corrupt Vietnamese lines; exact English and surrounding HTML retained.'};
+ }));
+ return parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits}));
 }

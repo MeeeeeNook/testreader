@@ -1,5 +1,6 @@
+import {repairVietnameseEmphasis,validVietnameseTarget,validateTranslationEdits,type TranslationEdit} from './cambridgeVietnameseRepair';
 import {moveQ3Test12TranscriptSentence,q3Test12TranscriptMove} from './q3Test12TranscriptMove';
-export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml'|'transcriptAppend'|'q3Test12TranscriptMove'|'optionLabel'|'slotLabel';option?:{slotId:string;key:string;snapshot:string;group?:[number,string][]};recording?:{sha256:string;startSeconds:number;endSeconds:number};audioSnapshot?:[string,number,number];questionNumber?:number;before:string;after:string;evidence:string};
+export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml'|'transcriptAppend'|'q3Test12TranscriptMove'|'cambridgeVietnameseRepair'|'optionLabel'|'slotLabel';option?:{slotId:string;key:string;snapshot:string;group?:[number,string][]};recording?:{sha256:string;startSeconds:number;endSeconds:number};audioSnapshot?:[string,number,number];translationEdits?:TranslationEdit[];questionNumber?:number;before:string;after:string;evidence:string};
 export type ListeningBatch={edits:ListeningEdit[]};
 export const listeningRepairMax=512_000;
 const chars=(v:unknown,n:number):v is string=>typeof v==='string'&&v.length<=n;
@@ -11,7 +12,7 @@ export function parseListeningRepair(raw:string):ListeningBatch {
  const seen=new Set<string>(),revisions=new Map<string,number>();
  const edits=data.edits.map((e:ListeningEdit)=>{
   if(!e||!chars(e.testId,128)||!ident(e.testId)||!chars(e.sectionId,128)||!ident(e.sectionId)||!Number.isSafeInteger(e.baselineUpdatedAt)||e.baselineUpdatedAt<=0||
-  !['answer','questionHtml','passageHtml','transcriptAppend','q3Test12TranscriptMove','optionLabel','slotLabel'].includes(e.field)||!chars(e.before,100000)||!chars(e.after,100000)||e.before===e.after||!chars(e.evidence,3000)||!e.evidence.trim())throw Error('Invalid or unchanged Listening edit.');
+  !['answer','questionHtml','passageHtml','transcriptAppend','q3Test12TranscriptMove','cambridgeVietnameseRepair','optionLabel','slotLabel'].includes(e.field)||!chars(e.before,100000)||!chars(e.after,100000)||e.before===e.after||!chars(e.evidence,3000)||!e.evidence.trim())throw Error('Invalid or unchanged Listening edit.');
   if(e.field==='answer'){
    if(!Number.isSafeInteger(e.questionNumber)||e.questionNumber!<1||e.questionNumber!>100||!e.after.trim()||e.after.length>300||/[<>\x00-\x1f]/.test(e.after))throw Error('Invalid answer-key value.');
   }else if(e.field==='optionLabel'){
@@ -19,6 +20,10 @@ export function parseListeningRepair(raw:string):ListeningBatch {
   }else if(e.field==='slotLabel'){
    if(data.edits.length!==1||!validSlotLabelEdit(e))throw Error('Expected one exact matching-slot prompt label edit in its own file.');
   }else if(e.questionNumber!==undefined)throw Error('Section edits must not include a question number.');
+  if(e.field==='cambridgeVietnameseRepair'){
+   if(!validVietnameseTarget(e.testId,e.sectionId)||repairVietnameseEmphasis(e.before,validateTranslationEdits(e.translationEdits))!==e.after)
+    throw Error('Vietnamese repair must change only the exact reviewed emphasis lines.');
+  }else if(e.translationEdits!==undefined)throw Error('Unexpected Vietnamese replacement data.');
   if(e.field==='transcriptAppend'&&(data.edits.length!==1||!validRecording(e.recording)))throw Error('A verified transcript append needs its own one-edit file and recording evidence.');
   if(e.field!=='transcriptAppend'&&e.recording!==undefined)throw Error('Recording evidence applies only to a transcript append.');
   if(e.field==='q3Test12TranscriptMove'&&(data.edits.length!==2||e.testId!==q3Test12TranscriptMove.testId
@@ -89,6 +94,14 @@ export function listeningOptionSnapshot(options:{value:string;label:string}[]){
 export function planListeningRepairs(edits:ListeningEdit[],meta:ListeningMeta,sections:Map<string,Section>,keys:Keys,isTextOnly:(before:string,after:string)=>boolean){
  if(!edits.length||meta.skill!=='listening'||meta.deletedAt||edits.some(e=>e.testId!==meta.id||e.baselineUpdatedAt!==meta.updatedAt))throw Error('Not an editable Listening test or the catalogue revision changed.');
  const privateEdits:ListeningEdit[]=[],publicEdits:ListeningEdit[]=[], moves:ListeningEdit[]=[];
+ if(edits.some(e=>e.field==='cambridgeVietnameseRepair')){
+  const [e]=edits,part=sections.get('p0');
+  if(edits.length!==1||meta.status!=='published'||meta.deletedAt!=null||!validVietnameseTarget(meta.id,e.sectionId)||
+    part?.id!=='p0'||part.testId!==meta.id||keys.transcripts?.p0!==e.before||
+    repairVietnameseEmphasis(e.before,validateTranslationEdits(e.translationEdits))!==e.after)
+   throw Error('Exact Cambridge Part 1 transcript or reviewed translations changed.');
+  return {privateEdits:[e],publicEdits};
+ }
  if(edits.some(e=>e.field==='q3Test12TranscriptMove')){
   const {testId,to,from}=q3Test12TranscriptMove;
   const p2=edits.find(e=>e.sectionId===to),p3=edits.find(e=>e.sectionId===from);

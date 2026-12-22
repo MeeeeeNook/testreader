@@ -110,6 +110,17 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
      setBatch(draft);setChecked(await reviewListeningRepair(draft));
     })}>Stage Test 12 transcript move and dry run</button>
    </details>
+   <label>Reviewed Cambridge Vietnamese lines JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={event=>{
+    const file=event.currentTarget.files?.[0];event.currentTarget.value='';
+    if(pending.current)return;
+    setBatch(null);setChecked([]);setApplied(null);setConfirmed(false);
+    if(file)void execute(async()=>{
+     if(file.size>256000)throw Error('Vietnamese review JSON is too large.');
+     const {draftCambridgeVietnameseRepair,reviewListeningRepair}=await import('../services/listeningRepairClient');
+     const draft=await draftCambridgeVietnameseRepair(await file.text());
+     setBatch(draft);setChecked(await reviewListeningRepair(draft));
+    });
+   }}/></label>
    <label>Listening review JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={event=>{
     const file=event.currentTarget.files?.[0];event.currentTarget.value='';
     if(pending.current)return;
@@ -122,9 +133,9 @@ export function ListeningRepairPanel({onApplied}:{onApplied?:()=>Promise<void>})
      <details><summary>Review {batch.edits.length} field changes</summary><ol>{batch.edits.map((e,i)=><li key={i}>
       <strong>{e.testId} / {e.sectionId}{e.questionNumber?' / Q'+e.questionNumber:''} / {e.field==='passageHtml'?'private transcript':e.field==='transcriptAppend'?'verified private transcript append':e.field==='q3Test12TranscriptMove'?'verified private transcript move':e.field}</strong>
       <p>{e.evidence}</p>{e.recording&&<p>Recording: {e.recording.startSeconds}–{e.recording.endSeconds} s · SHA-256 <code>{e.recording.sha256}</code></p>}
-      {e.field==='answer'?<p><code>{e.before||'(empty)'}</code> → <code>{e.after}</code></p>:<details><summary>Show exact before and after</summary><pre style={{whiteSpace:'pre-wrap'}}>{e.before||'(empty)'}</pre><pre style={{whiteSpace:'pre-wrap'}}>{e.after||'(empty)'}</pre></details>}
+      {e.translationEdits?<details><summary>Show {e.translationEdits.length} reviewed Vietnamese lines</summary><ol>{e.translationEdits.map(row=><li key={row.before}><code>{row.before}</code> → <code>{row.after}</code></li>)}</ol></details>:e.field==='answer'?<p><code>{e.before||'(empty)'}</code> → <code>{e.after}</code></p>:<details><summary>Show exact before and after</summary><pre style={{whiteSpace:'pre-wrap'}}>{e.before||'(empty)'}</pre><pre style={{whiteSpace:'pre-wrap'}}>{e.after||'(empty)'}</pre></details>}
      </li>)}</ol></details>
-     {['transcriptAppend','q3Test12TranscriptMove','questionHtml','optionLabel','slotLabel'].includes(batch.edits[0]?.field)&&!applied&&<p role="status">Draft only. Nothing has been saved.</p>}
+     {['transcriptAppend','q3Test12TranscriptMove','cambridgeVietnameseRepair','questionHtml','optionLabel','slotLabel'].includes(batch.edits[0]?.field)&&!applied&&<p role="status">Draft only. Nothing has been saved.</p>}
      {!applied&&<button className="studio-secondary" type="button" disabled={busy} onClick={()=>void execute(async()=>{
       setChecked([]);setConfirmed(false);
       const {reviewListeningRepair}=await import('../services/listeningRepairClient');setChecked(await reviewListeningRepair(batch));
