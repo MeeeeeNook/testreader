@@ -4,6 +4,7 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {AssessmentError} from './assessment';
 import {teacherAccess} from './teacherRoutes';
 import {isFullExamTest} from '../src/services/fullExam';
+import {mergeTeacherExitEvents,parseTeacherExitEvents} from '../src/services/teacherExitEvents';
 
 const invalid = (message:string) => new AssessmentError(400,message);
 function id(value:unknown) {
@@ -90,8 +91,11 @@ export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:
     if(data.owner!==identity.uid)throw new AssessmentError(403,'This dashboard belongs to another teacher.');
     const snap=await ref.collection('attempts').get();
     return {title:data.title,...(data.label?{label:data.label}:{}),createdAt:data.createdAt,options:data.options,attempts:snap.docs.map((doc:any)=>{
-      const {name,stage,answered,tabs,fullscreen,updatedAt,scores,durations}=doc.data();
-      return {id:doc.id,name,stage,answered,tabs,fullscreen,updatedAt,scores,durations};
+      const {name,stage,answered,tabs,fullscreen,updatedAt,scores,durations,tabEvents,fullscreenEvents}=doc.data();
+      return {id:doc.id,name,stage,answered,tabs,fullscreen,updatedAt,scores,durations,
+        ...(data.options.tabs?{tabEvents:parseTeacherExitEvents(tabEvents,tabs)||[]}:{}),
+        ...(data.options.fullscreen?{fullscreenEvents:parseTeacherExitEvents(fullscreenEvents,fullscreen)||[]}:{}),
+      };
     }).sort((a:any,b:any)=>a.name.localeCompare(b.name))};
   });
   route('review',async req=>{
@@ -136,13 +140,19 @@ export function registerTeacherExam(app:Express,{caller,backend,grade,apiError}:
   route('progress',async req=>{
     const {db}=backend(),{ref,data}=await assignment(db,req.body.exam);
     const attempt=ref.collection('attempts').doc(attemptId(req.body.secret));
-    const {stage,answered,tabs,fullscreen,sequence}=req.body;
+    const {stage,answered,tabs,fullscreen,sequence,tabEvents,fullscreenEvents}=req.body;
     if(!['listening','reading'].includes(stage)||![answered,tabs,fullscreen,sequence].every(n=>Number.isSafeInteger(n)&&n>=0)||answered>40)throw invalid('Invalid progress.');
+    const incomingTabs=data.options.tabs&&tabEvents!==undefined?parseTeacherExitEvents(tabEvents,tabs):[];
+    const incomingFullscreen=data.options.fullscreen&&fullscreenEvents!==undefined?parseTeacherExitEvents(fullscreenEvents,fullscreen):[];
+    if(!incomingTabs||!incomingFullscreen)throw invalid('Invalid exit timestamps.');
     await db.runTransaction(async(tx:any)=>{
       const previous=(await tx.get(attempt)).data();
       if(!previous)throw new AssessmentError(404,'Attempt unavailable.');
       if(previous.stage==='results'||previous.sequence>=sequence||(previous.stage==='reading'&&stage==='listening'))return;
-      tx.update(attempt,{stage,answered,sequence,tabs:data.options.tabs?Math.max(previous.tabs,tabs):0,fullscreen:data.options.fullscreen?Math.max(previous.fullscreen,fullscreen):0,updatedAt:Date.now()});
+      tx.update(attempt,{stage,answered,sequence,tabs:data.options.tabs?Math.max(previous.tabs,tabs):0,fullscreen:data.options.fullscreen?Math.max(previous.fullscreen,fullscreen):0,
+        ...(data.options.tabs?{tabEvents:mergeTeacherExitEvents(parseTeacherExitEvents(previous.tabEvents,previous.tabs)||[],incomingTabs)}:{}),
+        ...(data.options.fullscreen?{fullscreenEvents:mergeTeacherExitEvents(parseTeacherExitEvents(previous.fullscreenEvents,previous.fullscreen)||[],incomingFullscreen)}:{}),
+        updatedAt:Date.now()});
     });
     return {ok:true};
   });

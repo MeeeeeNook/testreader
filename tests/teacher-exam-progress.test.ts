@@ -50,6 +50,7 @@ test('live exam batches answers, retries failed writes, deduplicates events and 
     await api!.flush();
     assert.equal(calls.length, 3);
     assert.equal(calls.at(-1).answered, 2);
+    const earliest=Date.now();
     await act(async()=>{
       event('visibilityState','hidden','visibilitychange');
       event('visibilityState','hidden','visibilitychange');
@@ -69,11 +70,27 @@ test('live exam batches answers, retries failed writes, deduplicates events and 
     await api!.flush();
     assert.equal(calls.length,5);
     assert.deepEqual([calls.at(-1).tabs,calls.at(-1).fullscreen], [1,1]);
+    const history={tabEvents:calls.at(-1).tabEvents,fullscreenEvents:calls.at(-1).fullscreenEvents};
+    for(const events of Object.values(history)){
+      assert.equal(events.length,1);
+      assert.equal(events[0].index,1);
+      assert.equal(events[0].stage,'listening');
+      assert.ok(events[0].at>=earliest&&events[0].at<=Date.now());
+    }
     await render(null);
     await render('listening');
     assert.equal(calls.at(-1).answered,2);
     await render('reading');
     assert.deepEqual([calls.at(-1).answered,calls.at(-1).tabs,calls.at(-1).fullscreen],[0,1,1]);
+    assert.deepEqual(calls.at(-1).tabEvents,history.tabEvents);
+    assert.deepEqual(calls.at(-1).fullscreenEvents,history.fullscreenEvents);
+    await act(async()=>{
+      event('visibilityState','hidden','visibilitychange');
+      event('visibilityState','visible','visibilitychange');
+    });
+    assert.equal(calls.at(-1).tabEvents[1].index,2);
+    assert.equal(calls.at(-1).tabEvents[1].stage,'reading');
+    assert.deepEqual(calls.at(-1).tabEvents[0],history.tabEvents[0]);
     api!.onAnswered(30);
     await api!.flush();
     const final = calls.at(-1);
@@ -95,6 +112,8 @@ test('live exam batches answers, retries failed writes, deduplicates events and 
     await api!.flush();
     assert.equal(calls.length,initial);
     assert.deepEqual([calls.at(-1).answered,calls.at(-1).tabs,calls.at(-1).fullscreen],[0,0,0]);
+    assert.equal('tabEvents' in calls.at(-1),false);
+    assert.equal('fullscreenEvents' in calls.at(-1),false);
   } finally {
     await act(async () => root.unmount());
     globalThis.fetch = originalFetch;

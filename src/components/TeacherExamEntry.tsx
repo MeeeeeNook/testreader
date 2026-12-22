@@ -66,8 +66,8 @@ function EntryForm({exam,onStart}:EntryProps) {
   const rules=o?[
     {on:o.dictionary,icon:<BookA size={18}/>,text:o.dictionary?'Dictionary is on: tap a word to see its meaning.':'Dictionary is off for this test.'},
     {on:o.translation,icon:<Languages size={18}/>,text:o.translation?'Translation is on.':'Translation is off for this test.'},
-    ...(o.tabs?[{on:false,icon:<EyeOff size={18}/>,text:'Your teacher sees each time you leave this tab. Stay on this page until you submit.'}]:[]),
-    ...(o.fullscreen?[{on:false,icon:<Maximize size={18}/>,text:canFullscreen()?'Full screen is required. The test is blurred until you are in full screen, and your teacher sees each time you leave it.':'Your teacher asks for full screen, but this browser can\'t use it. You can still take the test here.'}]:[]),
+    ...(o.tabs?[{on:false,icon:<EyeOff size={18}/>,text:'Your teacher sees when you leave this tab, including the time of each exit. Stay on this page until you submit.'}]:[]),
+    ...(o.fullscreen?[{on:false,icon:<Maximize size={18}/>,text:canFullscreen()?'Full screen is required. The test is blurred until you are in full screen, and your teacher sees when you leave it, including the time of each exit.':'Your teacher asks for full screen, but this browser can\'t use it. You can still take the test here.'}]:[]),
   ]:[];
   return <section className="studio-panel full-exam-entry teacher-entry">
     <span className="portal-eyebrow">{assignment?.label?'Test from your teacher · '+assignment.label:'Test from your teacher'}</span>

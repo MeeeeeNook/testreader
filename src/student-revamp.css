@@ -336,7 +336,17 @@
 .teacher-student-scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
 .teacher-student-scores span{display:grid;font-weight:600}
 .teacher-student-scores small{font-weight:400;font-size:.75rem;color:var(--muted,#5f6b65)}
-.teacher-student-flags{grid-column:1/-1;margin:0;display:flex;gap:.75rem;font-size:.85rem;color:#a14a00}
+.teacher-student-flags{grid-column:1/-1;margin:0;display:flex;flex-wrap:wrap;gap:.4rem .75rem;font-size:.85rem;color:#a14a00}
+.teacher-exit-popover{position:relative;max-width:100%}
+.teacher-exit-trigger{display:inline-flex;align-items:center;min-height:32px;padding:.15rem .35rem;color:inherit;background:#fff7f2;border:1px solid #e8b9a0;border-radius:.35rem;font:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.teacher-exit-trigger:focus-visible,.teacher-exit-history:focus-visible{outline:2px solid #a14a00;outline-offset:2px}
+.teacher-exit-history{position:absolute;z-index:20;inset-block-start:100%;inset-inline-start:0;width:min(19rem,calc(100vw - 3.5rem));max-height:16rem;overflow:auto;display:grid;gap:.4rem;padding:.75rem;background:#fff;border:1px solid #e8b9a0;border-radius:.5rem;box-shadow:0 8px 24px #20322924;color:#29322f;font-size:.82rem}
+.teacher-exit-history[hidden]{display:none}
+.teacher-exit-history small{display:block;color:var(--muted,#5f6b65);line-height:1.4}
+.teacher-exit-row{display:grid;gap:.15rem;padding:.4rem 0;border-top:1px solid #e3e8e5}
+.teacher-exit-row time{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.teacher-review-flags{align-items:flex-start}
+.teacher-review-flags .teacher-exit-history{position:static;margin-top:.25rem;max-width:100%;box-shadow:none}
 .teacher-student-foot{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.8rem;color:var(--muted,#5f6b65)}
 .teacher-student-foot button{min-height:40px}
 .teacher-empty-note,.teacher-hint{margin:0;color:var(--muted,#5f6b65)}
@@ -349,6 +359,8 @@
 .teacher-question-rows li.hard .teacher-bar>span{background:#c4622d}
 .teacher-question-count{font-size:.85rem;text-align:right}
 @media(max-width:640px){
+ .teacher-exit-trigger{min-height:44px}
+ .teacher-exit-history{position:static;margin-top:.25rem;max-width:100%}
  .teacher-students li{grid-template-columns:1fr}
  .teacher-pick-chosen{grid-template-columns:1fr}
  .teacher-pick-skills{flex:1 1 100%}

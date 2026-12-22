@@ -1,4 +1,5 @@
 import {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import {mergeTeacherExitEvents,parseTeacherExitEvents,type TeacherExitEvent} from './teacherExitEvents';
 
 type Skill = 'listening' | 'reading';
 type Session = {
@@ -12,6 +13,8 @@ type Progress = {
   tabs: number;
   fullscreen: number;
   sequence: number;
+  tabEvents?: TeacherExitEvent[];
+  fullscreenEvents?: TeacherExitEvent[];
 };
 type Reporter = {
   onAnswered: (count: number) => void;
@@ -27,7 +30,7 @@ function readProgress(key: string): Progress | undefined {
   } catch { /* In-memory reporting also works when browser storage is unavailable. */ }
 }
 
-/** Keeps only the latest counts. The server ignores stale sequences and closed attempts. */
+/** Keeps cumulative counts and bounded exit history for enabled monitoring. The server ignores stale sequences and closed attempts. */
 export function useTeacherExamProgress(session: Session | null, stage: Skill | 'results' | null) {
   const current = useRef<Reporter | null>(null);
   const [warning,setWarning] = useState('');
@@ -45,6 +48,8 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
       stage, answered: saved?.stage === stage ? saved.answered : 0,
       tabs: trackTabs ? saved?.tabs || 0 : 0, fullscreen: trackFullscreen ? saved?.fullscreen || 0 : 0,
       sequence: saved?.sequence || 0,
+      ...(trackTabs?{tabEvents:parseTeacherExitEvents(saved?.tabEvents,saved?.tabs||0)||[]}:{}),
+      ...(trackFullscreen?{fullscreenEvents:parseTeacherExitEvents(saved?.fullscreenEvents,saved?.fullscreen||0)||[]}:{}),
     };
     let acknowledged = 0;
     const pending = new Map<number, Promise<void>>();
@@ -64,7 +69,7 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
         if (!response.ok) throw Error('Could not sync test progress.');
         acknowledged = Math.max(acknowledged, sequence);
         setOffline(false);
-      }, error => {setOffline(true); throw error;}).finally(() => pending.delete(sequence));
+      }).catch(error => {setOffline(true); throw error;}).finally(() => pending.delete(sequence));
       pending.set(sequence, request);
       return request;
     };
@@ -91,7 +96,8 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
       const next = document.visibilityState === 'hidden';
       if (trackTabs && next && !hidden) {
         returnedToTab = true;
-        update({tabs: snapshot.tabs + 1});
+        const index=snapshot.tabs+1;
+        update({tabs:index,tabEvents:mergeTeacherExitEvents(snapshot.tabEvents||[],[{index,at:Date.now(),stage}])});
         sync();
       }
       if (!next && hidden) showWarning();
@@ -103,7 +109,8 @@ export function useTeacherExamProgress(session: Session | null, stage: Skill | '
       const next = Boolean(fullscreenElement());
       if (!next && fullscreen) {
         exitedFullscreen = true;
-        update({fullscreen: snapshot.fullscreen + 1});
+        const index=snapshot.fullscreen+1;
+        update({fullscreen:index,fullscreenEvents:mergeTeacherExitEvents(snapshot.fullscreenEvents||[],[{index,at:Date.now(),stage}])});
         sync();
         if (!hidden) showWarning();
       }

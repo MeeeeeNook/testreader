@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useId, useMemo, useState} from 'react';
 import {ArrowLeft, BarChart3, Copy, Plus, RefreshCw, Users} from 'lucide-react';
 import {auth} from '../firebase';
 import {requestJson} from '../services/apiRequest';
@@ -9,6 +9,7 @@ import type {ScoreRow} from '../services/scoring';
 import type {TestMeta} from '../types';
 import {Select} from './Select';
 import {TeacherTestPicker} from './TeacherTestPicker';
+import {parseTeacherExitEvents,type TeacherExitEvent} from '../services/teacherExitEvents';
 
 export interface ExamOptions {dictionary:boolean; translation:boolean; tabs:boolean; fullscreen:boolean}
 export interface ExamSummary {id:string; title:string; label?:string; createdAt:number; students?:number; submitted?:number}
@@ -18,7 +19,7 @@ type Durations = Record<Skill,number>;
 interface AttemptReview {durations:Durations|null;listening:ScoreRow[];reading:ScoreRow[]}
 export interface Attempt {
   id:string; name:string; stage:Skill|'results'; answered:number; updatedAt:number;
-  durations?:Durations; tabs:number; fullscreen:number; scores?:Record<Skill,Score>;
+  durations?:Durations; tabs:number; fullscreen:number; tabEvents?:TeacherExitEvent[]; fullscreenEvents?:TeacherExitEvent[]; scores?:Record<Skill,Score>;
 }
 interface Dashboard {title?:string; label?:string; createdAt?:number; attempts:Attempt[]; options:ExamOptions}
 export interface QuestionStat {number:number; answer:string; correct:number; incorrect:number; blank:number; commonWrong?:string; commonWrongCount?:number}
@@ -28,8 +29,8 @@ type Navigate = (path:string)=>void;
 const optionText:Record<keyof ExamOptions,[string,string]>={
   dictionary:['Dictionary','Students can tap a word to see its meaning.'],
   translation:['Translation','Students can translate a selected sentence.'],
-  tabs:['Count tab leaves','You see how many times each student left the test tab.'],
-  fullscreen:['Require full screen','The test stays blurred until a student turns on full screen, and you see each exit. iPhones can\'t use full screen, so they aren\'t blocked.'],
+  tabs:['Count tab leaves','You see how many times and when each student left the test tab.'],
+  fullscreen:['Require full screen','The test stays blurred until a student turns on full screen, and you see each exit and its time. iPhones can\'t use full screen, so they aren\'t blocked.'],
 };
 const api=<T,>(action:string, body:unknown={})=>requestJson<T>('/api/teacher-exam/'+action, body, ()=>auth.currentUser);
 const plainClick=(e:React.MouseEvent)=>e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey;
@@ -120,6 +121,35 @@ function Metric({label,value,note}:{label:string;value:React.ReactNode;note?:Rea
   return <div className="teacher-metric"><span>{label}</span><strong>{value}</strong>{note&&<small>{note}</small>}</div>;
 }
 
+export function ExitHistory({label,count,events}:{label:string;count:number;events?:TeacherExitEvent[]}) {
+  const id=useId(), [hovered,setHovered]=useState(false),[focused,setFocused]=useState(false),[pinned,setPinned]=useState(false);
+  const visible=hovered||focused||pinned;
+  const history=parseTeacherExitEvents(events,count)||[];
+  const missing=count-history.length;
+  const dismiss=()=>{setHovered(false);setFocused(false);setPinned(false);};
+  return <div className="teacher-exit-popover"
+    onPointerEnter={e=>{if(e.pointerType==='mouse')setHovered(true);}}
+    onPointerLeave={()=>setHovered(false)}
+    onFocus={e=>{const trigger=e.currentTarget.querySelector('button');if(trigger&&(e.target as HTMLElement)===trigger&&trigger.matches(':focus-visible'))setFocused(true);}}
+    onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node)){setFocused(false);setPinned(false);}}}
+    onKeyDown={e=>{if(e.key==='Escape'&&visible){e.preventDefault();e.stopPropagation();const trigger=e.currentTarget.querySelector('button');if(trigger&&e.target!==trigger)trigger.focus();dismiss();}}}>
+    <button type="button" className="teacher-exit-trigger" aria-expanded={visible} aria-controls={id}
+      onClick={()=>{if(pinned){dismiss();}else setPinned(true);}}>{label}: {count}</button>
+    <div id={id} hidden={!visible} role="region" aria-label={label+' history'} className="teacher-exit-history" tabIndex={visible?0:-1}>
+      <strong>{label} · {count}</strong>
+      {history.length>0&&<>
+        <small>Device-reported times · your local time zone</small>
+        <div role="list">{history.map(event=><div role="listitem" key={event.index} className="teacher-exit-row">
+          <span>#{event.index} · {event.stage==='listening'?'Listening':'Reading'}</span>
+          <time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'medium'})}</time>
+        </div>)}</div>
+      </>}
+      {count===0&&<small>No exits recorded.</small>}
+      {missing>0&&<small>{history.length?'Timestamps unavailable for '+missing+' earlier or unrecorded '+(missing===1?'exit.':'exits.'):'Timestamps unavailable for this attempt.'}</small>}
+    </div>
+  </div>;
+}
+
 function StudentRows({attempts,options,onReview}:{attempts:Attempt[];options:ExamOptions;onReview:(a:Attempt)=>void}) {
   if(!attempts.length)return <p className="teacher-empty-note">No students have joined yet. Share the link above.</p>;
   return <ul className="teacher-students">{attempts.map(a=>{
@@ -131,8 +161,9 @@ function StudentRows({attempts,options,onReview}:{attempts:Attempt[];options:Exa
         const score=a.scores?.[skill];
         return <span key={skill}><small>{skill==='listening'?'Listening':'Reading'}</small>{score?<>{score.correct}/40{score.band!=null&&' · Band '+band(score.band)}</>:'—'}</span>;
       })}<span><small>Time</small>{done?formatDuration(a.durations&&a.durations.listening+a.durations.reading):'—'}</span></div>
-      {(options.tabs&&a.tabs>0||options.fullscreen&&a.fullscreen>0)&&<p className="teacher-student-flags">
-        {options.tabs&&a.tabs>0&&<span>Tab leaves: {a.tabs}</span>}{options.fullscreen&&a.fullscreen>0&&<span>Fullscreen exits: {a.fullscreen}</span>}</p>}
+      {(options.tabs&&a.tabs>0||options.fullscreen&&a.fullscreen>0)&&<div className="teacher-student-flags">
+        {options.tabs&&a.tabs>0&&<ExitHistory label="Tab leaves" count={a.tabs} events={a.tabEvents}/>}
+        {options.fullscreen&&a.fullscreen>0&&<ExitHistory label="Fullscreen exits" count={a.fullscreen} events={a.fullscreenEvents}/>}</div>}
       <div className="teacher-student-foot"><time dateTime={new Date(a.updatedAt).toISOString()}>Updated {new Date(a.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time>
         {done&&<button className="studio-secondary" onClick={()=>onReview(a)}>View answers</button>}</div>
     </li>;
@@ -254,9 +285,9 @@ function TeacherAttemptReview({exam,attempt,options,onClose}:{
   const rows=review?.[skill].filter(row=>allAnswers||row.status!=='correct');
   return <Modal label="Student answers" className="teacher-attempt-review" onClose={onClose}>
     <div className="studio-modal-heading"><h2>{attempt.name}</h2><button className="quiet-button" onClick={onClose}>Close</button></div>
-    {(options.tabs||options.fullscreen)&&<div className="studio-actions">
-      {options.tabs&&<span>Tab leaves: {attempt.tabs}</span>}
-      {options.fullscreen&&<span>Fullscreen exits: {attempt.fullscreen}</span>}
+    {(options.tabs||options.fullscreen)&&<div className="teacher-student-flags teacher-review-flags">
+      {options.tabs&&<ExitHistory label="Tab leaves" count={attempt.tabs} events={attempt.tabEvents}/>}
+      {options.fullscreen&&<ExitHistory label="Fullscreen exits" count={attempt.fullscreen} events={attempt.fullscreenEvents}/>}
     </div>}
     {error?<p role="alert">{error} <button className="quiet-button" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>:
       !review?<p role="status">Loading answers…</p>:<>

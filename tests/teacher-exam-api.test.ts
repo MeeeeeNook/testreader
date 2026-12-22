@@ -80,13 +80,27 @@ test('teacher assignment supports a guest sitting, isolates the dashboard, and p
   assert.equal((await call('join',{...attempt,name:'Hoa'})).status,409);
   const progress={...attempt,stage:'reading',answered:15,tabs:2,fullscreen:5,sequence:3};
   assert.equal((await call('progress',{...progress,secret:randomUUID()})).status,404);
-  assert.equal((await call('progress',progress)).status,200);
+  const at=Date.now();
+  assert.equal((await call('progress',progress)).status,200); // older clients only sent counts
+  assert.equal((await call('progress',{...progress,sequence:4,tabEvents:[{index:3,at,stage:'reading'}]})).status,400);
+  assert.equal((await call('progress',{...progress,sequence:4,tabEvents:[{index:2,at,stage:'reading'},{index:2,at,stage:'reading'}]})).status,400);
+  assert.equal((await call('progress',{...progress,sequence:4,tabEvents:[{index:2,at:-1,stage:'reading'}]})).status,400);
+  assert.equal((await call('progress',{...progress,sequence:4,tabEvents:[{index:2,at,stage:'results'}]})).status,400);
+  const recorded={index:2,at,stage:'reading'};
+  assert.equal((await call('progress',{...progress,sequence:4,tabEvents:[{...recorded,url:'discard this'}],fullscreenEvents:[{index:5,at,stage:'reading'}]})).status,200);
+  // Subsequent/retried old-client progress must not erase history or allow timestamp rewriting.
+  assert.equal((await call('progress',{...progress,sequence:5,tabs:3,tabEvents:[{index:2,at:at+1,stage:'reading'},{index:3,at:at+2,stage:'reading'}]})).status,200);
+  assert.equal((await call('progress',{...progress,sequence:6,tabs:3})).status,200);
   assert.equal((await call('progress',{...progress,sequence:2,answered:1})).status,200);
   assert.equal((await call('progress',{...progress,stage:'listening',sequence:4})).status,200);
   const dashboard=async()=>(await call('dashboard',{exam},'teacher')).body;
   const before=await dashboard();assert.deepEqual(before.options,options);assert.equal(before.attempts.length,1);
   const student=before.attempts[0];assert.equal(student.name,'Mai');assert.equal(student.stage,'reading');assert.equal(student.answered,15);
-  assert.equal(student.tabs,2);assert.equal(student.fullscreen,0);
+  assert.equal(student.tabs,3);assert.equal(student.fullscreen,0);
+  assert.deepEqual(student.tabEvents,[recorded,{index:3,at:at+2,stage:'reading'}]);
+  assert.equal('fullscreenEvents' in student,false);
+  const storedAttempt=db.rows.get('teacherExams/'+exam+'/attempts/'+student.id);
+  assert.equal('fullscreenEvents' in storedAttempt,false);
   const review={exam,attempt:student.id};
   assert.equal((await call('review',review,'teacher')).status,404);
   const submit={...attempt,listening:{1:'key',2:'wrong'},reading:{1:'key',2:'key'},durations:{listening:40,reading:55}};
@@ -101,8 +115,9 @@ test('teacher assignment supports a guest sitting, isolates the dashboard, and p
   db.rows.delete('tests/reading');
   const retry=await call('finish',original);assert.equal(retry.status,200);
   assert.deepEqual(retry.body,committed.body);assert.equal(grades,gradingCalls);
-  await call('progress',{...progress,sequence:9});
+  await call('progress',{...progress,sequence:9,tabs:4,tabEvents:[{index:4,at:at+3,stage:'reading'}]});
   const after=(await dashboard()).attempts[0];assert.equal(after.stage,'results');
+  assert.deepEqual(after.tabEvents,student.tabEvents);
   const counted=(await call('list',{},'teacher')).body.exams.find((e:any)=>e.id===exam);
   assert.deepEqual([counted.students,counted.submitted],[1,1]);
   assert.equal((await call('questions',{exam},'owner')).status,403);
@@ -113,6 +128,16 @@ test('teacher assignment supports a guest sitting, isolates the dashboard, and p
   const named=(await call('create',{...config,label:'  Class 10A '},'teacher')).body.id;
   assert.equal((await call('open',{exam:named})).body.label,'Class 10A');
   assert.equal((await call('dashboard',{exam:named},'teacher')).body.label,'Class 10A');
+  const tracked=(await call('create',{...config,options:{...options,tabs:false,fullscreen:true}},'teacher')).body.id;
+  const guest={exam:tracked,secret:randomUUID()};
+  const exited={index:1,at,stage:'listening'};
+  await call('join',{...guest,name:'Fullscreen guest'});
+  assert.equal((await call('progress',{...guest,stage:'listening',answered:0,tabs:1,fullscreen:1,sequence:1,
+    tabEvents:[exited],fullscreenEvents:[exited]})).status,200);
+  const onlyFullscreen=(await call('dashboard',{exam:tracked},'teacher')).body.attempts[0];
+  assert.equal(onlyFullscreen.tabs,0);
+  assert.equal('tabEvents' in onlyFullscreen,false);
+  assert.deepEqual(onlyFullscreen.fullscreenEvents,[exited]);
   assert.deepEqual(after.scores.reading,{correct:committed.body.reading.result.correct,band:committed.body.reading.band});
   assert.equal(after.digest,undefined);
   assert.deepEqual(after.durations,submit.durations);
