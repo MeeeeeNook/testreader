@@ -1,11 +1,13 @@
 import {canonicalSiteLocation} from './services/siteOrigins';
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
+import {UiLanguageProvider} from "./services/i18n";
+import "./ui-language.css";
 import "./index.css";
 
 const destination=canonicalSiteLocation(window.location.hostname,window.location.pathname,window.location.search);
 if(destination)window.location.replace(destination);
-else createRoot(document.getElementById("root")!).render(<App />);
+else createRoot(document.getElementById("root")!).render(<UiLanguageProvider><App /></UiLanguageProvider>);
 
 import "./studio-refresh.css";
 

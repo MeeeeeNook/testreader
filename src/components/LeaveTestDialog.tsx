@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import React, { useEffect, useRef } from "react";
 export function LeaveTestDialog({
   onStay,
@@ -6,6 +7,7 @@ export function LeaveTestDialog({
   onStay: () => void;
   onLeave: () => void;
 }) {
+ const {ui:tr}=useUiLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -25,18 +27,11 @@ export function LeaveTestDialog({
       }}
       aria-labelledby="leave-test-title"
     >
-      <h2 id="leave-test-title">Leave this test?</h2>
-      <p>
-        Your saved answers stay on this device. You can use Forward to return to
-        this session.
-      </p>
+      <h2 id="leave-test-title">{tr("Leave this test?")}</h2>
+      <p>{tr("Your saved answers stay on this device. You can use Forward to return to this session.")}</p>
       <div className="studio-actions">
-        <button autoFocus className="studio-primary" onClick={onStay}>
-          Keep working
-        </button>
-        <button className="studio-secondary" onClick={onLeave}>
-          Save and leave
-        </button>
+        <button autoFocus className="studio-primary" onClick={onStay}>{tr("Keep working")}</button>
+        <button className="studio-secondary" onClick={onLeave}>{tr("Save and leave")}</button>
       </div>
     </dialog>
   );

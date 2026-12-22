@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import {canFullscreen,enterFullscreen,isFullscreen} from '../services/fullscreen';
 import React,{useEffect,useRef,useState} from 'react';
 import {BookOpen, Headphones, Languages, BookA, EyeOff, Maximize, Check, X} from 'lucide-react';
@@ -21,6 +22,7 @@ export function TeacherExamEntry(props:EntryProps) {
 }
 
 function EntryForm({exam,onStart}:EntryProps) {
+ const {ui:tr}=useUiLocale();
   const [assignment,setAssignment]=useState<(Assignment&{title:string;label?:string})|null>(null);
   const [retry,setRetry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [participant,setParticipant]=useState(()=>readParticipant(exam));
@@ -70,24 +72,24 @@ function EntryForm({exam,onStart}:EntryProps) {
     ...(o.fullscreen?[{on:false,icon:<Maximize size={18}/>,text:canFullscreen()?'Full screen is required. The test is blurred until you are in full screen, and your teacher sees when you leave it, including the time of each exit.':'Your teacher asks for full screen, but this browser can\'t use it. You can still take the test here.'}]:[]),
   ]:[];
   return <section className="studio-panel full-exam-entry teacher-entry">
-    <span className="portal-eyebrow">{assignment?.label?'Test from your teacher · '+assignment.label:'Test from your teacher'}</span>
-    <h1>{assignment?.title||'Assigned full test'}</h1>
+    <span className="portal-eyebrow">{assignment?.label?tr("Test from your teacher · ")+assignment.label:tr("Test from your teacher")}</span>
+    <h1>{assignment?.title||tr("Assigned full test")}</h1>
     {error&&<p className="studio-callout" role="alert">{error}</p>}
-    {!assignment?(error?<button className="studio-secondary" onClick={()=>{setError('');setRetry(n=>n+1);}}>Retry</button>:<p role="status">Opening your test…</p>):<form onSubmit={start}>
+    {!assignment?(error?<button className="studio-secondary" onClick={()=>{setError('');setRetry(n=>n+1);}}>{tr("Retry")}</button>:<p role="status">{tr("Opening your test…")}</p>):<form onSubmit={start}>
       <ol className="teacher-entry-steps">
-        <li><Headphones size={20}/><span><strong>1 · Listening</strong><small>4 parts · 40 questions · 40 minutes</small></span></li>
-        <li><BookOpen size={20}/><span><strong>2 · Reading</strong><small>3 passages · 40 questions · 60 minutes</small></span></li>
+        <li><Headphones size={20}/><span><strong>{tr("1 · Listening")}</strong><small>{tr("4 parts · 40 questions · 40 minutes")}</small></span></li>
+        <li><BookOpen size={20}/><span><strong>{tr("2 · Reading")}</strong><small>{tr("3 passages · 40 questions · 60 minutes")}</small></span></li>
       </ol>
       <ul className="teacher-entry-rules">{rules.map(rule=><li key={rule.text} className={rule.on?'on':''}>{rule.icon}<span>{rule.text}</span></li>)}
-        <li>{<Check size={18}/>}<span>Your answers are saved in this tab. If the page reloads, open the same link and continue.</span></li>
-        <li>{<X size={18}/>}<span>Listening can't be reopened once you move on to Reading.</span></li>
+        <li>{<Check size={18}/>}<span>{tr("Your answers are saved in this tab. If the page reloads, open the same link and continue.")}</span></li>
+        <li>{<X size={18}/>}<span>{tr("Listening can't be reopened once you move on to Reading.")}</span></li>
       </ul>
-      {participant?<p className="teacher-entry-name">Student: <strong>{participant.name}</strong></p>:<label>Your name <input ref={nameField} name="studentName" autoComplete="name" maxLength={100} required pattern=".*\S.*" autoFocus placeholder="Full name, so your teacher knows it's you"/></label>}
+      {participant?<p className="teacher-entry-name">{tr("Student: ")}<strong>{participant.name}</strong></p>:<label>{tr("Your name ")}<input ref={nameField} name="studentName" autoComplete="name" maxLength={100} required pattern=".*\S.*" autoFocus placeholder={tr("Full name, so your teacher knows it's you")}/></label>}
       <div className="studio-actions">
-        <button type="submit" className="studio-primary" disabled={busy}>{busy?'Preparing…':participant?'Continue test':'Start test'}</button>
-        {participant&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>{sessionStorage.removeItem(keyFor(exam));setParticipant(null);setError('');setSkipFullscreen(false);}}>Start as a different student</button>}
+        <button type="submit" className="studio-primary" disabled={busy}>{busy?tr("Preparing…"):participant?tr("Continue test"):tr("Start test")}</button>
+        {participant&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>{sessionStorage.removeItem(keyFor(exam));setParticipant(null);setError('');setSkipFullscreen(false);}}>{tr("Start as a different student")}</button>}
       </div>
-      <p className="teacher-entry-tip">Use headphones. The audio loads fully before the Listening timer starts.</p>
+      <p className="teacher-entry-tip">{tr("Use headphones. The audio loads fully before the Listening timer starts.")}</p>
     </form>}
   </section>;
 }

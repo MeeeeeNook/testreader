@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import {PaginatedTable} from './PaginatedTable';
 import React, { useState } from 'react';
 import { HardDrive, RefreshCw, Database, AlertCircle, CheckCircle2 } from 'lucide-react';
@@ -23,6 +24,7 @@ interface TestError {
 }
 
 export function StorageOverview({ tests }: { tests: TestMeta[] }) {
+ const {ui:tr}=useUiLocale();
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [busyStorage, setBusyStorage] = useState(false);
   const [storageError, setStorageError] = useState('');
@@ -98,9 +100,8 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
       <div className="storage-heading">
         <div>
           <h2>
-            <HardDrive size={22} /> Resource storage
-          </h2>
-          <p>Inspect media storage assets and Firestore test document usage.</p>
+            <HardDrive size={22} />{tr(" Resource storage")}</h2>
+          <p>{tr("Inspect media storage assets and Firestore test document usage.")}</p>
         </div>
         <button
           className="studio-secondary"
@@ -108,14 +109,14 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
           onClick={() => void scanStorage()}
         >
           <RefreshCw size={16} className={busyStorage ? 'animate-spin' : ''} />
-          {busyStorage ? 'Checking storage…' : 'Check uploaded files'}
+          {busyStorage ? tr("Checking storage…") : tr("Check uploaded files")}
         </button>
       </div>
 
       <div className="storage-stats">
         <div>
-          <small>Cloud Storage (Uploaded media & files)</small>
-          <strong>{inventory ? formatBytes(inventory.bytes) : 'Not checked'}</strong>
+          <small>{tr("Cloud Storage (Uploaded media & files)")}</small>
+          <strong>{inventory ? formatBytes(inventory.bytes) : tr("Not checked")}</strong>
           <span>
             {inventory
               ? `${inventory.count} files${inventory.truncated ? ' · partial scan (limit)' : ''}`
@@ -123,21 +124,16 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
           </span>
         </div>
         <div>
-          <small>Cloud Firestore (Test content estimate)</small>
-          <strong>{known.length ? formatBytes(totalContentBytes) : 'Not measured'}</strong>
+          <small>{tr("Cloud Firestore (Test content estimate)")}</small>
+          <strong>{known.length ? formatBytes(totalContentBytes) : tr("Not measured")}</strong>
           <span>
-            {known.length} / {tests.length} tests measured
-            {unmeasured.length > 0 ? ` · ${unmeasured.length} unmeasured` : ' · all measured'}
+            {known.length} / {tests.length}{tr(" tests measured")}{unmeasured.length > 0 ? ` · ${unmeasured.length} unmeasured` : tr(" · all measured")}
           </span>
         </div>
       </div>
 
       <p>
-        <strong>Cloud Storage</strong> holds media files (listening audio, passage diagrams) stored in Firebase Storage.
-        <strong>Cloud Firestore</strong> stores passages, questions, and solutions in database documents. Measuring test
-        content computes the UTF-8 payload size and persists <code>contentBytes</code> to Firestore so future views require
-        zero database reads.
-      </p>
+        <strong>Cloud Storage</strong>{tr(" holds media files (listening audio, passage diagrams) stored in Firebase Storage.")}<strong>Cloud Firestore</strong>{tr(" stores passages, questions, and solutions in database documents. Measuring test content computes the UTF-8 payload size and persists ")}<code>contentBytes</code>{tr(" to Firestore so future views require zero database reads.")}</p>
 
       <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginTop: '12px' }}>
         {unmeasured.length > 0 ? (
@@ -147,7 +143,7 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
             onClick={() => void measureBatch(unmeasured)}
           >
             {known.length === 0
-              ? 'Measure existing test content'
+              ? tr("Measure existing test content")
               : `Measure unmeasured tests (${unmeasured.length} remaining)`}
           </button>
         ) : (
@@ -155,8 +151,7 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
             className="quiet-button"
             disabled={busyMeasure || busyStorage}
             onClick={() => void measureBatch(tests)}
-          >
-            Re-measure all tests ({tests.length})
+          >{tr("Re-measure all tests (")}{tests.length})
           </button>
         )}
 
@@ -165,8 +160,7 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
             className="quiet-button"
             disabled={busyMeasure || busyStorage}
             onClick={() => void measureBatch(tests)}
-          >
-            Re-measure all ({tests.length})
+          >{tr("Re-measure all (")}{tests.length})
           </button>
         )}
 
@@ -179,21 +173,20 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
               const failedTargets = tests.filter((t) => measureErrors.some((e) => e.id === t.id));
               void measureBatch(failedTargets);
             }}
-          >
-            Retry failed tests ({measureErrors.length})
+          >{tr("Retry failed tests (")}{measureErrors.length})
           </button>
         )}
 
-        <small>Runs only when clicked; reads test sections and keys once, then saves the estimate to Firestore.</small>
+        <small>{tr("Runs only when clicked; reads test sections and keys once, then saves the estimate to Firestore.")}</small>
       </div>
 
       {measureProgress && <p role="status">{measureProgress}</p>}
-      {busyStorage && !measureProgress && <p role="status">Checking Cloud Storage bucket…</p>}
+      {busyStorage && !measureProgress && <p role="status">{tr("Checking Cloud Storage bucket…")}</p>}
 
-      {inventory&&<p>Media provider: {inventory.provider==='r2'?'Cloudflare R2':'Firebase Storage'}</p>}
+      {inventory&&<p>{tr("Media provider: ")}{inventory.provider==='r2'?'Cloudflare R2':'Firebase Storage'}</p>}
       {storageError && (
         <div role="alert" style={{ marginTop: '14px', padding: '12px', background: '#fdf2f2', border: '1px solid #f5c6cb', borderRadius: '10px', color: '#721c24' }}>
-          <strong>Cloud Storage unavailable: </strong>
+          <strong>{tr("Cloud Storage unavailable: ")}</strong>
           <span>{storageError}</span>
         </div>
       )}
@@ -209,8 +202,7 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
         <div style={{ marginTop: '14px', padding: '12px', background: '#fff8f6', border: '1px solid #f5c2c7', borderRadius: '10px' }}>
           <strong style={{ color: '#c0392b' }}>
             <AlertCircle size={16} style={{ display: 'inline', verticalAlign: '-3px', marginRight: '4px' }} />
-            {measureErrors.length} test{measureErrors.length > 1 ? 's' : ''} could not be measured:
-          </strong>
+            {measureErrors.length}{tr(" test")}{measureErrors.length > 1 ? 's' : ''}{tr(" could not be measured:")}</strong>
           <ul style={{ margin: '8px 0 0 18px', padding: 0, fontSize: '12px', color: '#842029' }}>
             {measureErrors.map((err) => (
               <li key={err.id}>
@@ -223,38 +215,32 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
 
       {inventory && (
         <>
-          <label className="studio-field storage-rate">
-            Your storage rate per GiB / month (optional)
-            <input
+          <label className="studio-field storage-rate">{tr("Your storage rate per GiB / month (optional)")}<input
               type="number"
               min="0"
               step="0.001"
-              placeholder="Enter the rate from your Firebase bill"
+              placeholder={tr("Enter the rate from your Firebase bill")}
               value={rate}
               onChange={(e) => setRate(e.target.value)}
             />
           </label>
           {rate !== '' && Number(rate) >= 0 && (
-            <p>
-              Uploaded file storage estimate:{' '}
-              <strong>{((inventory.bytes / 1024 ** 3) * Number(rate)).toFixed(4)}</strong> / month, in your rate’s currency.
-              Before allowances, taxes, downloads, and operations. This is not your Firebase bill.
-            </p>
+            <p>{tr("Uploaded file storage estimate:")}{' '}
+              <strong>{((inventory.bytes / 1024 ** 3) * Number(rate)).toFixed(4)}</strong>{tr(" / month, in your rate’s currency. Before allowances, taxes, downloads, and operations. This is not your Firebase bill.")}</p>
           )}
           <p>
-            <small>
-              Checked {new Date(inventory.scannedAt).toLocaleString()}
-              {inventory.truncated ? ' · Scan limit reached; totals are a lower bound.' : ''}
+            <small>{tr("Checked ")}{new Date(inventory.scannedAt).toLocaleString()}
+              {inventory.truncated ? tr(" · Scan limit reached; totals are a lower bound.") : ''}
               {inventory.bucket ? ` · Bucket: ${inventory.bucket}` : ''}
             </small>
           </p>
           <details>
-            <summary>Largest uploaded files ({inventory.largest.length})</summary>
+            <summary>{tr("Largest uploaded files (")}{inventory.largest.length})</summary>
             <PaginatedTable className="studio-table">
               <thead>
                 <tr>
-                  <th>File</th>
-                  <th>Size</th>
+                  <th>{tr("File")}</th>
+                  <th>{tr("Size")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -272,12 +258,12 @@ export function StorageOverview({ tests }: { tests: TestMeta[] }) {
 
       {!!known.length && (
         <details>
-          <summary>Storage by test ({known.length} measured)</summary>
+          <summary>{tr("Storage by test (")}{known.length}{tr(" measured)")}</summary>
           <PaginatedTable className="studio-table">
             <thead>
               <tr>
-                <th>Test</th>
-                <th>Content estimate</th>
+                <th>{tr("Test")}</th>
+                <th>{tr("Content estimate")}</th>
               </tr>
             </thead>
             <tbody>

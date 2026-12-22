@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import {useState,type CSSProperties} from 'react';
 import {Maximize,Minus,Plus,X} from 'lucide-react';
 import {Modal} from './Modal';
@@ -44,19 +45,20 @@ export function enhanceListeningQuestionLayout(root:HTMLElement){
 }
 const levels=[1,1.35,1.75,2.25,3];
 export function ListeningDiagramDialog({image,onClose}:{image:ListeningImage;onClose:()=>void}) {
+ const {ui:tr}=useUiLocale();
  const [zoom,setZoom]=useState(0);
- return <Modal className="listening-diagram-dialog" label="Enlarged question image" onClose={onClose}>
+ return <Modal className="listening-diagram-dialog" label={tr("Enlarged question image")} onClose={onClose}>
   <header className="listening-diagram-header">
-   <h2>Question image</h2>
-   <button type="button" className="listening-viewer-button" aria-label="Close enlarged image" onClick={onClose}><X size={19}/></button>
+   <h2>{tr("Question image")}</h2>
+   <button type="button" className="listening-viewer-button" aria-label={tr("Close enlarged image")} onClick={onClose}><X size={19}/></button>
   </header>
-  <div className="listening-diagram-actions" aria-label="Image zoom controls">
-   <button type="button" className="listening-viewer-button" aria-label="Zoom out" disabled={!zoom} onClick={()=>setZoom(z=>Math.max(0,z-1))}><Minus size={18}/></button>
+  <div className="listening-diagram-actions" aria-label={tr("Image zoom controls")}>
+   <button type="button" className="listening-viewer-button" aria-label={tr("Zoom out")} disabled={!zoom} onClick={()=>setZoom(z=>Math.max(0,z-1))}><Minus size={18}/></button>
    <output aria-live="polite">{Math.round(levels[zoom]*100)}%</output>
-   <button type="button" className="listening-viewer-button" aria-label="Zoom in" disabled={zoom===levels.length-1} onClick={()=>setZoom(z=>Math.min(levels.length-1,z+1))}><Plus size={18}/></button>
-   <button type="button" className="listening-viewer-button listening-viewer-fit" onClick={()=>setZoom(0)}><Maximize size={16}/> Fit</button>
+   <button type="button" className="listening-viewer-button" aria-label={tr("Zoom in")} disabled={zoom===levels.length-1} onClick={()=>setZoom(z=>Math.min(levels.length-1,z+1))}><Plus size={18}/></button>
+   <button type="button" className="listening-viewer-button listening-viewer-fit" onClick={()=>setZoom(0)}><Maximize size={16}/>{tr(" Fit")}</button>
   </div>
-  <div className="listening-diagram-pan" tabIndex={0} aria-label="Question image, scroll to pan after zooming" style={{'--diagram-zoom':levels[zoom]} as CSSProperties}>
+  <div className="listening-diagram-pan" tabIndex={0} aria-label={tr("Question image, scroll to pan after zooming")} style={{'--diagram-zoom':levels[zoom]} as CSSProperties}>
    <img src={image.src} alt={image.alt}/>
   </div>
  </Modal>;

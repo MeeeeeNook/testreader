@@ -1,3 +1,5 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
+import {useUiLanguage} from "../services/i18n";
 import React from "react";
 import {
   BookOpen,
@@ -25,7 +27,8 @@ export const Navigation: React.FC<Props> = ({
   profile,
   storageConnected,
 }) => {
-  const vi = false;
+ const {ui:tr}=useUiLocale();
+  const {vi}=useUiLanguage();
   const items = [
     {
       id: "library",
@@ -77,8 +80,8 @@ export const Navigation: React.FC<Props> = ({
           <b>studio.</b>
         </span>
       </a>
-      <div className="studio-nav-label">YOUR STUDY SPACE</div>
-      <nav aria-label="Main navigation">
+      <div className="studio-nav-label">{tr("YOUR STUDY SPACE")}</div>
+      <nav aria-label={tr("Main navigation")}>
         {items.map(({ id, icon: Icon, label }) => {
           const active =
             route === id ||
@@ -101,24 +104,20 @@ export const Navigation: React.FC<Props> = ({
       </nav>
       <div className="nav-encouragement">
         <span>✦</span>
-        <p>
-          Small steps.
-          <br />
-          Stronger skills.
-        </p>
-        <small>Make a little room for progress today.</small>
+        <p>{tr("Small steps.")}<br />{tr("Stronger skills.")}</p>
+        <small>{tr("Make a little room for progress today.")}</small>
         <ArrowUpRight size={20} />
       </div>
       <div className="studio-nav-bottom">
         <span className="status-dot" />
         <div>
           <strong>
-            {storageConnected ? "Account connected" : "Your local workspace"}
+            {storageConnected ? tr("Account connected") : tr("Your local workspace")}
           </strong>
           <small>
             {storageConnected
-              ? "History sync enabled"
-              : "Results stay on this device"}
+              ? tr("History sync enabled")
+              : tr("Results stay on this device")}
           </small>
         </div>
       </div>

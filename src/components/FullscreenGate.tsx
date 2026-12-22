@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import React,{useEffect,useRef,useState} from 'react';
 import {Maximize} from 'lucide-react';
 import {canFullscreen,enterFullscreen,isFullscreen,onFullscreenChange} from '../services/fullscreen';
@@ -8,6 +9,7 @@ import {canFullscreen,enterFullscreen,isFullscreen,onFullscreenChange} from '../
 // Render it as a direct child of the test session: while locked it blurs and
 // disables its sibling elements, so the session's own layout is untouched.
 export function FullscreenGate({required}:{required:boolean}){
+ const {ui:tr}=useUiLocale();
   const [full,setFull]=useState(()=>isFullscreen());
   const [error,setError]=useState('');
   const card=useRef<HTMLDivElement>(null);
@@ -25,9 +27,9 @@ export function FullscreenGate({required}:{required:boolean}){
   if(!locked)return null;
   return <div ref={card} className="fullscreen-gate-card" role="alertdialog" aria-labelledby="fullscreen-gate-title" aria-describedby="fullscreen-gate-text">
     <Maximize size={30} aria-hidden/>
-    <h2 id="fullscreen-gate-title">Full screen is required</h2>
-    <p id="fullscreen-gate-text">Your teacher asks you to take this test in full screen. The timer keeps running, so turn on full screen to continue.</p>
-    <button type="button" className="studio-primary" autoFocus onClick={()=>void enterFullscreen().catch(()=>setError('Your browser blocked full screen. Try the button again.'))}><Maximize size={18} aria-hidden/>Go full screen</button>
+    <h2 id="fullscreen-gate-title">{tr("Full screen is required")}</h2>
+    <p id="fullscreen-gate-text">{tr("Your teacher asks you to take this test in full screen. The timer keeps running, so turn on full screen to continue.")}</p>
+    <button type="button" className="studio-primary" autoFocus onClick={()=>void enterFullscreen().catch(()=>setError('Your browser blocked full screen. Try the button again.'))}><Maximize size={18} aria-hidden/>{tr("Go full screen")}</button>
     {error&&<p role="alert">{error}</p>}
   </div>;
 }

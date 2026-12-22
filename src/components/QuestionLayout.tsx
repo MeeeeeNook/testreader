@@ -1,3 +1,5 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
+import {useUiLanguage as useLocale} from "../services/i18n";
 import {containReadingQuestionTables} from './ReadingQuestionTables';
 import {enhanceListeningQuestionLayout,ListeningDiagramDialog,type ListeningImage} from './ListeningQuestionMedia';
 import {Select} from "./Select";
@@ -17,23 +19,25 @@ export function AnswerControl({ slot, part, responses, showAnswers, disabled, on
   onChange: (number: number, value: string) => void;
   onMultiChange: (numbers: number[], value: string, checked: boolean) => void;
 }) {
+ const {ui:tr}=useUiLocale();
+  const {ui}=useLocale();
   const n = slot.numbers[0];
   const answer = slot.numbers.map(number => part.questions.find(q => q.number === number)?.answer).filter(Boolean).join(' / ');
   const id = `answer-${part.id}-${slot.id}`;
-  const badge = showAnswers && answer ? <span className="answer-tag" style={{ display: 'inline-block' }}>Answer: {answer.split('||').join(' / ')}</span> : null;
+  const badge = showAnswers && answer ? <span className="answer-tag" style={{ display: 'inline-block' }}>{tr("Answer: ")}{answer.split('||').join(' / ')}</span> : null;
   if (slot.type === 'text' || slot.type === 'select') {
     return <span className="fill-field" data-q-anchor={n}>
       <label htmlFor={id}>{n}{slot.label ? `. ${slot.label}` : ''}</label>{' '}
       {slot.type === 'text' ? <input id={id} className="fill-input" type="text" autoComplete="off" spellCheck={false}
-        aria-label={`Answer for question ${n}`} placeholder="Your answer" disabled={disabled}
+        aria-label={`${ui("Answer for question")} ${n}`} placeholder={tr("Your answer")} disabled={disabled}
         value={responses[n] || ''} onChange={e => onChange(n, e.target.value)} /> :
-        isShortChoice(slot.options) ? <span className="choice-chips" role="radiogroup" id={id} aria-label={`Answer for question ${n}`} aria-disabled={disabled || undefined}>
+        isShortChoice(slot.options) ? <span className="choice-chips" role="radiogroup" id={id} aria-label={`${ui("Answer for question")} ${n}`} aria-disabled={disabled || undefined}>
           {slot.options.map(o => <button type="button" key={o.value} role="radio" aria-checked={responses[n] === o.value} disabled={disabled}
             className={responses[n] === o.value ? 'is-chosen' : ''} onClick={() => onChange(n, responses[n] === o.value ? '' : o.value)}>{o.label}</button>)}
         </span> :
-        <Select searchable={false} id={id} className="question-select" aria-label={`Answer for question ${n}`} disabled={disabled}
+        <Select searchable={false} id={id} className="question-select" aria-label={`${ui("Answer for question")} ${n}`} disabled={disabled}
           value={responses[n] || ''} onChange={e => onChange(n, e.target.value)}>
-          <option value="">Choose…</option>{slot.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          <option value="">{tr("Choose…")}</option>{slot.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </Select>}{badge}
     </span>;
   }

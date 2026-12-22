@@ -1,3 +1,6 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
+import {useUiLanguage as useLocale} from "../services/i18n";
+import {UiLanguageSwitch} from "../services/i18n";
 import {formatDuration} from '../services/historyAnalytics';
 import {savedReviewKeys} from '../services/attemptReview';
 import {normalizePassageHeadings} from '../services/passageFormatting';
@@ -75,6 +78,7 @@ interface TestWorkspaceProps {
 }
 
 export const TestWorkspace: React.FC<TestWorkspaceProps> = (props) => {
+ const {ui:tr}=useUiLocale();
  const needsAudio=props.test.skill==='listening';
  const [sources,setSources]=useState<Record<string,string>|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[progress,setProgress]=useState({done:0,total:0,bytes:0});
  const urls=JSON.stringify([...new Set(props.test.parts.map(p=>p.audio).filter((u):u is string=>!!u))]);
@@ -86,7 +90,7 @@ export const TestWorkspace: React.FC<TestWorkspaceProps> = (props) => {
   return()=>{alive=false;clearTimeout(timeout);controller.abort();Object.values(owned).forEach(URL.revokeObjectURL)};
  },[needsAudio,urls,retry,props.sessionId]);
  const ready=!needsAudio||sources!==null;
- const loading=needsAudio&&!ready?<div className="audio-background-progress" aria-live="polite"><span>{error?'Audio download failed':`Downloading all audio · ${progress.done}/${progress.total} files · ${(progress.bytes/1048576).toFixed(1)} MB`}</span>{error?<><span role="alert">{error}</span><button onClick={()=>setRetry(r=>r+1)}>Retry audio</button></>:<><progress max={progress.total||1} value={progress.done}/><small>Browse the questions now. Playback and the timer start when all recordings are downloaded.</small></>}</div>:null;
+ const loading=needsAudio&&!ready?<div className="audio-background-progress" aria-live="polite"><span>{error?tr("Audio download failed"):`Downloading all audio · ${progress.done}/${progress.total} files · ${(progress.bytes/1048576).toFixed(1)} MB`}</span>{error?<><span role="alert">{error}</span><button onClick={()=>setRetry(r=>r+1)}>{tr("Retry audio")}</button></>:<><progress max={progress.total||1} value={progress.done}/><small>{tr("Browse the questions now. Playback and the timer start when all recordings are downloaded.")}</small></>}</div>:null;
  return <LoadedTestWorkspace key={props.sessionId} {...props} audioSources={sources||{}} audioReady={ready} audioProgress={loading}/>;
 };
 const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
@@ -112,6 +116,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
   onSaveVocabulary,
   onNotify,
 }) => {
+ const {ui:tr}=useUiLocale();
   const [volume,setVolume]=useState(.8),[audioSpeed,setAudioSpeed]=useState(4);
   const listeningPlaybackParts=useMemo(()=>learnerListeningPlaybackParts(test,mode==='practice'&&!initialSolution&&!initialAttempt&&!isPreview&&!onStageComplete),[test,mode,initialSolution,initialAttempt,isPreview,onStageComplete]);
   const [dictionaryWord,setDictionaryWord]=useState<string|null>(null);
@@ -131,6 +136,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
   );
   const [currentPartIndex, setCurrentPartIndex] = useState(0);
   const sessionKey = readerSessionKey(profile.id,sessionId,mode,initialSolution,isPreview);
+  const {vi,ui}=useLocale();
   const [savedSession] = useState(()=>initialAttempt ? {responses:initialAttempt.responses, result:initialAttempt.result, band:initialAttempt.band, elapsedSeconds:initialAttempt.elapsedSeconds, startedAt:initialAttempt.startedAt, scored:true} : readReaderSession(localStorage,sessionKey,initialSolution));
   const [flagMode,setFlagMode]=useState(false);
   const [responses, setResponses] = useState<Record<string | number, string>>(
@@ -591,9 +597,9 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
         disabled={initialSolution || submitting || scored}
         onChange={handleInputChange}
         onMultiChange={handleMultiChoiceChange}
-      />{!initialSolution&&!scored&&<span className="inline-question-flags">{slot.numbers.map(n=><button key={n} className={`question-flag ${flags.includes(n)?'is-flagged':''}`} aria-label={`${flags.includes(n)?'Unflag':'Flag'} question ${n}`} title={`${flags.includes(n)?'Unflag':'Flag'} question ${n}`} aria-pressed={flags.includes(n)} onClick={()=>toggleFlag(n)}><Flag size={15} fill={flags.includes(n)?'currentColor':'none'}/></button>)}</span>}{scored&&(showAnswers||showExplanations)&&slot.numbers.map(n=>{const q=part.questions.find(q=>q.number===n);if(!q)return null;const row=scoreResult?.rows.find(r=>r.number===n);return <span className="slot-solution" key={n}>{showAnswers&&<span className="solution-answer"><strong>Answer {n}:</strong> {q.answer?.split('||').join(' / ')||'Not provided'} {row&&<small data-score={row.status}>{row.status==='correct'?'Correct':row.response?'Your answer: '+row.response:'Unanswered'}</small>}</span>}{q.referenceQuote&&<button className="quiet-button" onClick={()=>handleLocateQuote(q.referenceQuote!)}>Locate in passage</button>}{showExplanations&&q.explanationHtml&&<details className="explanation-card" open><summary>Explanation · Question {n}</summary><span><strong>Correct answer:</strong> {q.answer?.split('||').join(' / ')}</span>{q.referenceQuote&&<blockquote>{q.referenceQuote}</blockquote>}<span dangerouslySetInnerHTML={{__html:cleanLayout(q.explanationHtml)}}/></details>}</span>;})}</>
+      />{!initialSolution&&!scored&&<span className="inline-question-flags">{slot.numbers.map(n=><button key={n} className={`question-flag ${flags.includes(n)?'is-flagged':''}`} aria-label={`${ui(flags.includes(n)?"Unflag question":"Flag question")} ${n}`} title={`${ui(flags.includes(n)?"Unflag question":"Flag question")} ${n}`} aria-pressed={flags.includes(n)} onClick={()=>toggleFlag(n)}><Flag size={15} fill={flags.includes(n)?'currentColor':'none'}/></button>)}</span>}{scored&&(showAnswers||showExplanations)&&slot.numbers.map(n=>{const q=part.questions.find(q=>q.number===n);if(!q)return null;const row=scoreResult?.rows.find(r=>r.number===n);return <span className="slot-solution" key={n}>{showAnswers&&<span className="solution-answer"><strong>{ui("Answer")} {n}:</strong> {q.answer?.split('||').join(' / ')||tr("Not provided")} {row&&<small data-score={row.status}>{row.status==='correct'?tr("Correct"):row.response?tr("Your answer: ")+row.response:tr("Unanswered")}</small>}</span>}{q.referenceQuote&&<button className="quiet-button" onClick={()=>handleLocateQuote(q.referenceQuote!)}>{tr("Locate in passage")}</button>}{showExplanations&&q.explanationHtml&&<details className="explanation-card" open><summary>{tr("Explanation · Question ")}{n}</summary><span><strong>{tr("Correct answer:")}</strong> {q.answer?.split('||').join(' / ')}</span>{q.referenceQuote&&<blockquote>{q.referenceQuote}</blockquote>}<span dangerouslySetInnerHTML={{__html:cleanLayout(q.explanationHtml)}}/></details>}</span>;})}</>
     ) : (
-      <span role="alert">Question slot missing. Please report this test.</span>
+      <span role="alert">{tr("Question slot missing. Please report this test.")}</span>
     );
   };
   const isLegacyBroken =
@@ -742,19 +748,19 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
       onMouseUp={handleMouseUp}
       onTouchEnd={()=>setTimeout(handleMouseUp,100)}
     >
-      {timeUp&&<ConfirmActionDialog title="Practice time is up" confirmLabel="Submit now" cancelLabel="Keep practising" onCancel={()=>setTimeUp(false)} onConfirm={()=>{setTimeUp(false);void handleSubmit()}}>Submit your answers now, or continue practising without a time limit.</ConfirmActionDialog>}
-      {confirmSubmit && <ConfirmActionDialog title={stageLabel||"Submit your test?"} confirmLabel={false ? "Xác nhận nộp bài" : "Confirm submission"} onCancel={() => setConfirmSubmit(false)} onConfirm={() => {setConfirmSubmit(false);void handleSubmit();}}>
-        {false ? `Mình đã trả lời ${answeredCount}/${allQuestionNumbers.length} câu. Sau khi nộp, câu trả lời sẽ được khóa và bài sẽ được chấm điểm.` : `You have answered ${answeredCount}/${allQuestionNumbers.length} questions. Submitting locks your answers and grades the test.`}
+      {timeUp&&<ConfirmActionDialog title={tr("Practice time is up")} confirmLabel={tr("Submit now")} cancelLabel={tr("Keep practising")} onCancel={()=>setTimeUp(false)} onConfirm={()=>{setTimeUp(false);void handleSubmit()}}>{tr("Submit your answers now, or continue practising without a time limit.")}</ConfirmActionDialog>}
+      {confirmSubmit && <ConfirmActionDialog title={stageLabel||tr("Submit your test?")} confirmLabel={vi ? "Xác nhận nộp bài" : tr("Confirm submission")} onCancel={() => setConfirmSubmit(false)} onConfirm={() => {setConfirmSubmit(false);void handleSubmit();}}>
+        {vi ? `Bạn đã trả lời ${answeredCount}/${allQuestionNumbers.length} câu. Sau khi nộp, câu trả lời sẽ được khóa và bài sẽ được chấm điểm.` : `You have answered ${answeredCount}/${allQuestionNumbers.length} questions. Submitting locks your answers and grades the test.`}
       </ConfirmActionDialog>}
       {resetAction && (
         <ConfirmActionDialog
           title={
             resetAction === "restart"
-              ? "Restart this test?"
-              : "Reset responses?"
+              ? tr("Restart this test?")
+              : tr("Reset responses?")
           }
           confirmLabel={
-            resetAction === "restart" ? "Restart test" : "Reset responses"
+            resetAction === "restart" ? tr("Restart test") : tr("Reset responses")
           }
           onCancel={() => setResetAction(null)}
           onConfirm={() => {
@@ -779,34 +785,31 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
             setShowDisplayModal(false);
             onNotify("Responses cleared.");
           }}
-        >
-          Your current responses will be cleared. Completed history records are
-          kept.
-        </ConfirmActionDialog>
+        >{tr("Your current responses will be cleared. Completed history records are kept.")}</ConfirmActionDialog>
       )}
       <main className="main">
         {/* Top Header Bar */}
         <header className="topbar reader-toolbar">
-          <button className="reader-back" title="Return to tests" onClick={onReturnToLibrary}><ArrowLeft size={17}/>Back</button>
-          <div className="reader-test-heading"><small>{test.skill.toUpperCase()} · {initialAttempt?'ATTEMPT REVIEW':initialSolution?'SOLUTION':scored?'REVIEW':mode==='exam'?'EXAM MODE':'PRACTICE MODE'}</small><strong title={test.title}>{test.title}</strong></div>
-          <div className="reader-actions" role="toolbar" aria-label="Test tools">
-            <div className={`reader-clock ${hasCountdown&&timerRemaining<300?'low':''}`} aria-label={initialAttempt?'Saved attempt duration: '+formatDuration(initialAttempt.elapsedSeconds):hasCountdown?`Time remaining ${timeFormatted}`:'Unlimited practice'}><AlarmClock size={23}/>{initialAttempt?<span>{formatDuration(initialAttempt.elapsedSeconds)}</span>:hasCountdown?<span>{timeFormatted}</span>:<InfinityIcon size={24}/>}<span className="sr-only">{initialAttempt?'recorded time':hasCountdown?'remaining':'Unlimited time'}</span>{mode==='practice'&&hasCountdown&&!scored&&!initialSolution&&<button aria-label={timerRunning?'Pause timer':'Resume timer'} title={timerRunning?'Pause timer':'Resume timer'} onClick={()=>setTimerRunning(!timerRunning)}>{timerRunning?<Pause size={15}/>:<Play size={15}/>}</button>}</div>
-            <button type="button" className="reader-icon reader-more" aria-label="More tools" aria-expanded={moreTools} onClick={()=>setMoreTools(v=>!v)}><MoreHorizontal size={22}/><span className="tool-label">More</span></button><div className={`reader-secondary-tools ${moreTools?'is-open':''}`}><ShareButton compact path={introductionLink(test)} title={test.title}/>
-            <button className="reader-icon" title="Print or download" aria-label="Print or download" disabled={mode==='exam'&&!scored&&!initialSolution} onClick={()=>{setMoreTools(false);setShowExport(true);}}><Printer size={22}/><span className="tool-label">Print</span></button>
-            <button className="reader-icon" title="Report an issue" aria-label="Report an issue" onClick={()=>{setReportQuestion(currentPartNumbers[0]||1);setMoreTools(false);setShowReportModal(true);}}><Bug size={22}/><span className="tool-label">Report</span></button>
+          <button className="reader-back" title={tr("Return to tests")} onClick={onReturnToLibrary}><ArrowLeft size={17}/>{tr("Back")}</button>
+          <div className="reader-test-heading"><small>{vi?(test.skill==='reading'?'ĐỌC':'NGHE'):test.skill.toUpperCase()} · {initialAttempt?tr("ATTEMPT REVIEW"):initialSolution?tr("SOLUTION"):scored?tr("REVIEW"):mode==='exam'?tr("EXAM MODE"):tr("PRACTICE MODE")}</small><strong title={test.title}>{test.title}</strong></div>
+          <div className="reader-actions" role="toolbar" aria-label={tr("Test tools")}>
+            <div className={`reader-clock ${hasCountdown&&timerRemaining<300?'low':''}`} aria-label={initialAttempt?tr("Saved attempt duration: ")+formatDuration(initialAttempt.elapsedSeconds):hasCountdown?`Time remaining ${timeFormatted}`:tr("Unlimited practice")}><AlarmClock size={23}/>{initialAttempt?<span>{formatDuration(initialAttempt.elapsedSeconds)}</span>:hasCountdown?<span>{timeFormatted}</span>:<InfinityIcon size={24}/>}<span className="sr-only">{initialAttempt?tr("recorded time"):hasCountdown?tr("remaining"):tr("Unlimited time")}</span>{mode==='practice'&&hasCountdown&&!scored&&!initialSolution&&<button aria-label={timerRunning?tr("Pause timer"):tr("Resume timer")} title={timerRunning?tr("Pause timer"):tr("Resume timer")} onClick={()=>setTimerRunning(!timerRunning)}>{timerRunning?<Pause size={15}/>:<Play size={15}/>}</button>}</div>
+            <button type="button" className="reader-icon reader-more" aria-label={tr("More tools")} aria-expanded={moreTools} onClick={()=>setMoreTools(v=>!v)}><MoreHorizontal size={22}/><span className="tool-label">{tr("More")}</span></button><div className={`reader-secondary-tools ${moreTools?'is-open':''}`}><UiLanguageSwitch compact/><ShareButton compact path={introductionLink(test)} title={test.title}/>
+            <button className="reader-icon" title={tr("Print or download")} aria-label={tr("Print or download")} disabled={mode==='exam'&&!scored&&!initialSolution} onClick={()=>{setMoreTools(false);setShowExport(true);}}><Printer size={22}/><span className="tool-label">{tr("Print")}</span></button>
+            <button className="reader-icon" title={tr("Report an issue")} aria-label={tr("Report an issue")} onClick={()=>{setReportQuestion(currentPartNumbers[0]||1);setMoreTools(false);setShowReportModal(true);}}><Bug size={22}/><span className="tool-label">{tr("Report")}</span></button>
             
-            <button className="reader-icon" title="Display settings" aria-label="Display settings" onClick={()=>{setMoreTools(false);setShowDisplayModal(true);}}><Settings2 size={22}/><span className="tool-label">Display</span></button></div><button className="reader-icon" title="Dictionary" aria-label="Dictionary" disabled={!dictionaryEnabled} onClick={()=>{setDictionaryContext('');setDictionarySaveIntent(false);setDictionaryWord('');}}><BookOpen size={22}/><span className="tool-label">Dictionary</span></button>
-            <button className="reader-icon" title="Notes and highlights" aria-label="Notes and highlights" aria-pressed={activeDrawer==='notes'} onClick={()=>setActiveDrawer(activeDrawer==='notes'?null:'notes')}><NotebookPen size={22}/><span className="tool-label">Notes</span></button>
+            <button className="reader-icon" title={tr("Display settings")} aria-label={tr("Display settings")} onClick={()=>{setMoreTools(false);setShowDisplayModal(true);}}><Settings2 size={22}/><span className="tool-label">{tr("Display")}</span></button></div><button className="reader-icon" title={tr("Dictionary")} aria-label={tr("Dictionary")} disabled={!dictionaryEnabled} onClick={()=>{setDictionaryContext('');setDictionarySaveIntent(false);setDictionaryWord('');}}><BookOpen size={22}/><span className="tool-label">{tr("Dictionary")}</span></button>
+            <button className="reader-icon" title={tr("Notes and highlights")} aria-label={tr("Notes and highlights")} aria-pressed={activeDrawer==='notes'} onClick={()=>setActiveDrawer(activeDrawer==='notes'?null:'notes')}><NotebookPen size={22}/><span className="tool-label">{tr("Notes")}</span></button>
           </div>
         </header>
-        <nav className="reader-passage-tabs" aria-label="Test parts">
-          {test.parts.map((item,index)=><button key={item.id} type="button" className={currentPartIndex===index?'active':''} aria-pressed={currentPartIndex===index} title={test.skill==='listening'?'Part '+(item.position||index+1):passageTitle(item.passageHtml,item.title,index)} onClick={()=>setCurrentPartIndex(index)}>{test.skill==='reading'?'Passage':'Part'} {item.position||index+1}</button>)}
+        <nav className="reader-passage-tabs" aria-label={tr("Test parts")}>
+          {test.parts.map((item,index)=><button key={item.id} type="button" className={currentPartIndex===index?'active':''} aria-pressed={currentPartIndex===index} title={test.skill==='listening'?tr("Part ")+(item.position||index+1):passageTitle(item.passageHtml,item.title,index)} onClick={()=>setCurrentPartIndex(index)}>{test.skill==='reading'?tr("Passage"):tr("Part")} {item.position||index+1}</button>)}
         </nav>
-        {initialSolution&&!reviewLoaded&&!solutionError&&<p className="studio-callout" role="status">Loading solution guide…</p>}
-        {solutionError&&<div className="studio-callout" role="alert">{solutionError}<button className="quiet-button" onClick={()=>setSolutionRetry(i=>i+1)}>Retry solutions</button></div>}
+        {initialSolution&&!reviewLoaded&&!solutionError&&<p className="studio-callout" role="status">{tr("Loading solution guide…")}</p>}
+        {solutionError&&<div className="studio-callout" role="alert">{ui(solutionError)}<button className="quiet-button" onClick={()=>setSolutionRetry(i=>i+1)}>{tr("Retry solutions")}</button></div>}
         {historyError && (
           <div className="history-save-error" role="alert">
-            <strong>{historyError}</strong>
+            <strong>{ui(historyError)}</strong>
             <button
               className="studio-secondary"
               onClick={() => {
@@ -826,9 +829,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
                   );
                 }
               }}
-            >
-              Retry saving
-            </button>
+            >{tr("Retry saving")}</button>
             <button
               className="studio-secondary"
               onClick={() => {
@@ -843,15 +844,13 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
                 link.click();
                 setTimeout(() => URL.revokeObjectURL(url), 10000);
               }}
-            >
-              Download result
-            </button>
+            >{tr("Download result")}</button>
           </div>
         )}
         {audioProgress}
         {test.skill==='listening'&&<ListeningAudio key={sessionId} parts={listeningPlaybackParts} sources={audioSources} stopSignal={audioStop} disabled={submitting||!audioReady} volume={volume} speedIndex={audioSpeed} onSpeedChange={setAudioSpeed} bufferedOnly exam={mode==='exam'&&!scored&&!initialSolution}/>}
 
-        {scored&&<section className="solution-score-banner"><div><small>{initialSolution&&!scoreResult?'SOLUTION GUIDE':'TEST COMPLETE'}</small><strong>{scoreResult?scoreResult.correct+' / '+scoreResult.gradable+' correct':'Answers and explanations'}</strong>{approxBand!==null&&<span>IELTS {test.skill==='listening'?'Listening':'Reading'} · Estimated band {approxBand.toFixed(1)}</span>}</div><div className="studio-actions"><button className="quiet-button" aria-pressed={showAnswers} onClick={()=>void toggleReview('answers')}>Answers {showAnswers?'on':'off'}</button><button className="quiet-button" aria-pressed={showExplanations} onClick={()=>void toggleReview('explanations')}>Explanations {showExplanations?'on':'off'}</button><button className="studio-secondary" onClick={()=>setShowAnswerSheet(true)}>Answer sheet</button></div></section>}
+        {scored&&<section className="solution-score-banner"><div><small>{initialSolution&&!scoreResult?tr("SOLUTION GUIDE"):tr("TEST COMPLETE")}</small><strong>{scoreResult?scoreResult.correct+' / '+scoreResult.gradable+tr(" correct"):tr("Answers and explanations")}</strong>{approxBand!==null&&<span>IELTS {test.skill==='listening'?tr("Listening"):tr("Reading")}{tr(" · Estimated band ")}{approxBand.toFixed(1)}</span>}</div><div className="studio-actions"><button className="quiet-button" aria-pressed={showAnswers} onClick={()=>void toggleReview('answers')}>{tr("Answers ")}{showAnswers?tr("on"):tr("off")}</button><button className="quiet-button" aria-pressed={showExplanations} onClick={()=>void toggleReview('explanations')}>{tr("Explanations ")}{showExplanations?tr("on"):tr("off")}</button><button className="studio-secondary" onClick={()=>setShowAnswerSheet(true)}>{tr("Answer sheet")}</button></div></section>}
 
         {/* Mobile Tab Toggle for narrow viewports */}
         {(test.skill==='reading'||listeningSolution)&&<div className="mobile-tabs">
@@ -859,14 +858,12 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
             className={`mobile-tab ${mobileTab === "passage" ? "active" : ""}`}
             onClick={() => setMobileTab("passage")}
           >
-            {test.skill==='listening'?'Transcript':'Passage'}
+            {test.skill==='listening'?tr("Transcript"):tr("Passage")}
           </button>
           <button
             className={`mobile-tab ${mobileTab === "questions" ? "active" : ""}`}
             onClick={() => setMobileTab("questions")}
-          >
-            Questions
-          </button>
+          >{tr("Questions")}</button>
         </div>}
 
         {/* Split-Screen Main Content */}
@@ -881,22 +878,21 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
             className={`pane passage-pane ${mobileTab === "questions" ? "mobile-hidden" : ""}`}
           >
             <div className="pane-label">
-              {test.skill==='listening'?'Part '+(part.position||currentPartIndex+1)+' · Transcript':passageTitle(part.passageHtml, part.title, currentPartIndex)}
+              {test.skill==='listening'?tr("Part ")+(part.position||currentPartIndex+1)+tr(" · Transcript"):passageTitle(part.passageHtml, part.title, currentPartIndex)}
             </div>
 
             <div className="reading-content">
-              {test.skill==='listening'?<><h3>Transcript</h3>{transcripts[part.id]?<QuestionLayout html={cleanLayout(transcripts[part.id])} renderSlot={renderSlot}/>:<p className="studio-callout">{reviewLoaded||isPreview?'No transcript was provided for this part.':'Loading transcript…'}</p>}</>:<QuestionLayout html={normalizePassageHeadings(part.passageHtml)} renderSlot={renderSlot} />}
+              {test.skill==='listening'?<><h3>{tr("Transcript")}</h3>{transcripts[part.id]?<QuestionLayout html={cleanLayout(transcripts[part.id])} renderSlot={renderSlot}/>:<p className="studio-callout">{reviewLoaded||isPreview?tr("No transcript was provided for this part."):tr("Loading transcript…")}</p>}</>:<QuestionLayout html={normalizePassageHeadings(part.passageHtml)} renderSlot={renderSlot} />}
             </div>
           </article>}
 
-          {(test.skill==='reading'||listeningSolution)&&<div className="pane-resizer" role="separator" aria-label="Resize reading passage" aria-orientation="vertical" aria-valuemin={25} aria-valuemax={75} aria-valuenow={paneWidth} tabIndex={0} onKeyDown={e=>{if(e.key==='ArrowLeft'){e.preventDefault();setPaneWidth(w=>Math.max(25,w-2));}if(e.key==='ArrowRight'){e.preventDefault();setPaneWidth(w=>Math.min(75,w+2));}}} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId)||!splitRef.current)return;const r=splitRef.current.getBoundingClientRect();setPaneWidth(Math.max(25,Math.min(75,(e.clientX-r.left)/r.width*100)));}} onPointerUp={e=>e.currentTarget.releasePointerCapture(e.pointerId)}><span/></div>}
+          {(test.skill==='reading'||listeningSolution)&&<div className="pane-resizer" role="separator" aria-label={tr("Resize reading passage")} aria-orientation="vertical" aria-valuemin={25} aria-valuemax={75} aria-valuenow={paneWidth} tabIndex={0} onKeyDown={e=>{if(e.key==='ArrowLeft'){e.preventDefault();setPaneWidth(w=>Math.max(25,w-2));}if(e.key==='ArrowRight'){e.preventDefault();setPaneWidth(w=>Math.min(75,w+2));}}} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId)||!splitRef.current)return;const r=splitRef.current.getBoundingClientRect();setPaneWidth(Math.max(25,Math.min(75,(e.clientX-r.left)/r.width*100)));}} onPointerUp={e=>e.currentTarget.releasePointerCapture(e.pointerId)}><span/></div>}
           {/* Right Pane: Questions Content */}
           <section
             ref={questionsRef}
             className={`pane questions-pane ${mobileTab === "passage" && (test.skill==='reading'||listeningSolution) ? "mobile-hidden" : ""}`}
           >
-            <div className="pane-label">
-              Questions {currentPartNumbers[0] || 1}–
+            <div className="pane-label">{tr("Questions ")}{currentPartNumbers[0] || 1}–
               {currentPartNumbers[currentPartNumbers.length - 1] ||
                 currentPartNumbers[0] ||
                 1}
@@ -905,11 +901,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
             {/* Render Questions */}
             <div className="questions-content">
               {isLegacyBroken ? (
-                <p role="alert" className="studio-callout">
-                  This test was imported without answer controls. An
-                  administrator must re-upload its original ZIP or HTML file to
-                  repair it.
-                </p>
+                <p role="alert" className="studio-callout">{tr("This test was imported without answer controls. An administrator must re-upload its original ZIP or HTML file to repair it.")}</p>
               ) : (
                 <QuestionLayout
                   html={test.skill==='listening'?part.questionHtml.replace(/(>\s*)section(\s+[1-4]\s*<)/gi,'$1Part$2'):part.questionHtml}
@@ -926,15 +918,15 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
         </div>
 
         <footer className="bottom-bar compact-reader-footer">
-          <span className="reader-progress" aria-live="polite">{flagMode?'Click numbers to flag':`${answeredCount}/${allQuestionNumbers.length} answered`}</span>
-          {!initialSolution&&!scored&&<button className={`reader-icon flag-mode-button ${flagMode?'is-active':''}`} aria-label="Flag questions" title={flagMode?'Leave flag mode':'Flag questions'} aria-pressed={flagMode} onClick={()=>setFlagMode(value=>!value)}><Flag size={17}/>{flags.length>0&&<span>{flags.length}</span>}</button>}
-          <nav className="question-nav" aria-label="Question navigation">{allQuestionNumbers.map(qNum=>{
+          <span className="reader-progress" aria-live="polite">{flagMode?tr("Click numbers to flag"):`${answeredCount}/${allQuestionNumbers.length} answered`}</span>
+          {!initialSolution&&!scored&&<button className={`reader-icon flag-mode-button ${flagMode?'is-active':''}`} aria-label={tr("Flag questions")} title={flagMode?tr("Leave flag mode"):tr("Flag questions")} aria-pressed={flagMode} onClick={()=>setFlagMode(value=>!value)}><Flag size={17}/>{flags.length>0&&<span>{flags.length}</span>}</button>}
+          <nav className="question-nav" aria-label={tr("Question navigation")}>{allQuestionNumbers.map(qNum=>{
             const isFlagged=flags.includes(qNum),scoreStatus=scoreResult?.rows.find(row=>row.number===qNum)?.status;
-            return <button key={qNum} className={`question-chip ${currentPartNumbers.includes(qNum)?'current-part':''} ${responses[qNum]?.trim()?'answered':''} ${isFlagged?'flagged':''}`} data-score={scoreStatus} aria-label={`Question ${qNum}${isFlagged?', flagged':''}`} aria-pressed={flagMode?isFlagged:undefined} onClick={()=>flagMode?toggleFlag(qNum):handleJump(qNum)} title={flagMode?`${isFlagged?'Unflag':'Flag'} question ${qNum}`:`Question ${qNum}${isFlagged?' · Flagged':''}`}>
+            return <button key={qNum} className={`question-chip ${currentPartNumbers.includes(qNum)?'current-part':''} ${responses[qNum]?.trim()?'answered':''} ${isFlagged?'flagged':''}`} data-score={scoreStatus} aria-label={`${ui("Question")} ${qNum}${isFlagged?', flagged':''}`} aria-pressed={flagMode?isFlagged:undefined} onClick={()=>flagMode?toggleFlag(qNum):handleJump(qNum)} title={flagMode?`${isFlagged?'Unflag':'Flag'} question ${qNum}`:`Question ${qNum}${isFlagged?' · Flagged':''}`}>
               {qNum}{isFlagged&&<Flag className="chip-flag" size={9} fill="currentColor"/>}
             </button>;
           })}</nav>
-          <div className="reader-footer-actions"><button className="quiet-button answer-sheet-trigger" onClick={()=>setShowAnswerSheet(true)}>Answer sheet</button>{!initialAttempt&&<button className="quiet-button reader-reset" aria-label={scored?'Retake test':'Reset responses'} title={scored?'Retake test':'Reset responses'} disabled={submitting} onClick={()=>{if(initialSolution&&onRetake){onRetake();return;}setResetAction(scored?'restart':'reset');}}><RotateCcw size={16}/></button>}<button className="studio-primary" disabled={submitting||isLegacyBroken||(initialSolution&&!reviewLoaded)} onClick={()=>scored?scoreResult?setShowResultsModal(true):setShowAnswerSheet(true):setConfirmSubmit(true)}>{scored?scoreResult?'Review score':'Answer sheet':onStageComplete?(test.skill==='listening'?'Continue to Reading':'Finish full test'):'Submit test'}</button></div>
+          <div className="reader-footer-actions"><button className="quiet-button answer-sheet-trigger" onClick={()=>setShowAnswerSheet(true)}>{tr("Answer sheet")}</button>{!initialAttempt&&<button className="quiet-button reader-reset" aria-label={scored?tr("Retake test"):tr("Reset responses")} title={scored?tr("Retake test"):tr("Reset responses")} disabled={submitting} onClick={()=>{if(initialSolution&&onRetake){onRetake();return;}setResetAction(scored?'restart':'reset');}}><RotateCcw size={16}/></button>}<button className="studio-primary" disabled={submitting||isLegacyBroken||(initialSolution&&!reviewLoaded)} onClick={()=>scored?scoreResult?setShowResultsModal(true):setShowAnswerSheet(true):setConfirmSubmit(true)}>{scored?scoreResult?tr("Review score"):tr("Answer sheet"):onStageComplete?(test.skill==='listening'?tr("Continue to Reading"):tr("Finish full test")):tr("Submit test")}</button></div>
         </footer>
       </main>
 
@@ -949,11 +941,11 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
           onMouseUp={e=>e.stopPropagation()}
           style={{ left: `${selectionBox.x}px`, top: `${selectionBox.y}px` }}
         >
-          <button onClick={handleSelectionHighlight}>Highlight</button>
-          <button onClick={handleSelectionNote}>Note</button>
-          <button disabled={!dictionaryEnabled} onClick={handleSelectionWord}>Save word</button>
-          <button disabled={!dictionaryEnabled} onClick={handleSelectionDictionary}>Dictionary</button>
-          {translationEnabled&&<button onClick={()=>{setTranslationText(selectionBox.text);setSelectionBox(null);}}>Translate</button>}
+          <button onClick={handleSelectionHighlight}>{tr("Highlight")}</button>
+          <button onClick={handleSelectionNote}>{tr("Note")}</button>
+          <button disabled={!dictionaryEnabled} onClick={handleSelectionWord}>{tr("Save word")}</button>
+          <button disabled={!dictionaryEnabled} onClick={handleSelectionDictionary}>{tr("Dictionary")}</button>
+          {translationEnabled&&<button onClick={()=>{setTranslationText(selectionBox.text);setSelectionBox(null);}}>{tr("Translate")}</button>}
         </div>
       )}
 
@@ -963,8 +955,8 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
           <div className="studio-modal-heading">
             <h2>
               {activeDrawer === "notes"
-                ? "Notes & Highlights"
-                : "Question Review"}
+                ? tr("Notes & Highlights")
+                : tr("Question Review")}
             </h2>
             <button
               className="studio-quiet"
@@ -976,13 +968,11 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
 
           {activeDrawer === "notes" && (
             <div>
-              <label className="studio-field">
-                New Note
-                <textarea
+              <label className="studio-field">{tr("New Note")}<textarea
                   rows={3}
                   value={newNoteText}
                   onChange={(e) => setNewNoteText(e.target.value)}
-                  placeholder="Record key learning or observation…"
+                  placeholder={tr("Record key learning or observation…")}
                 />
               </label>
 
@@ -1003,11 +993,9 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
                   setNewNoteText("");
                   onNotify("Note saved.");
                 }}
-              >
-                Add Note
-              </button>
+              >{tr("Add Note")}</button>
 
-              <div className="saved-highlights"><h3>Highlights</h3>{highlights.length===0&&<p>Select passage text, then choose Highlight.</p>}{highlights.map(h=><article key={h.id}><mark>{h.text}</mark><button className="quiet-button" onClick={()=>setHighlights(items=>items.filter(item=>item.id!==h.id))}>Remove</button></article>)}</div><div style={{ display: "grid", gap: "10px" }}>
+              <div className="saved-highlights"><h3>{tr("Highlights")}</h3>{highlights.length===0&&<p>{tr("Select passage text, then choose Highlight.")}</p>}{highlights.map(h=><article key={h.id}><mark>{h.text}</mark><button className="quiet-button" onClick={()=>setHighlights(items=>items.filter(item=>item.id!==h.id))}>{tr("Remove")}</button></article>)}</div><div style={{ display: "grid", gap: "10px" }}>
                 {notes.map((n) => (
                   <article key={n.id} className="study-note">
                     {n.quote && <blockquote>"{n.quote}"</blockquote>}
@@ -1019,16 +1007,14 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
                         marginTop: "8px",
                       }}
                     >
-                      <span className="studio-small">{test.skill==='listening'?'Part':'Passage'} {n.part + 1}</span>
+                      <span className="studio-small">{test.skill==='listening'?tr("Part"):tr("Passage")} {n.part + 1}</span>
                       <button
                         className="studio-quiet studio-danger"
                         style={{ padding: "2px 6px", fontSize: "10px" }}
                         onClick={() =>
                           setNotes((prev) => prev.filter((x) => x.id !== n.id))
                         }
-                      >
-                        Remove
-                      </button>
+                      >{tr("Remove")}</button>
                     </div>
                   </article>
                 ))}
@@ -1072,12 +1058,12 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
                       }}
                     >
                       <div>
-                        <strong>Question {n}</strong>{scored&&<p><b>Correct answer:</b> {reviewKeys[n]?.answer?.split('||').join(' / ')||scoreResult?.rows.find(r=>r.number===n)?.answer||'Not provided'}</p>}
+                        <strong>{tr("Question ")}{n}</strong>{scored&&<p><b>{tr("Correct answer:")}</b> {reviewKeys[n]?.answer?.split('||').join(' / ')||scoreResult?.rows.find(r=>r.number===n)?.answer||tr("Not provided")}</p>}
                         <div className="studio-small">
                           {responses[n]
                             ? `Answer: ${responses[n]}`
-                            : "Unanswered"}
-                          {flags.includes(n) ? " · Flagged" : ""}
+                            : tr("Unanswered")}
+                          {flags.includes(n) ? tr(" · Flagged") : ""}
                         </div>
                       </div>
                       <button
@@ -1086,9 +1072,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
                           setActiveDrawer(null);
                           handleJump(n);
                         }}
-                      >
-                        Jump →
-                      </button>
+                      >{tr("Jump →")}</button>
                     </div>
                   ))}
               </div>
@@ -1098,7 +1082,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
       )}
 
       {showAnswerSheet&&<AnswerSheet parts={test.parts} skill={test.skill} responses={responses} flags={flags} result={scoreResult} keys={scored||initialSolution?reviewKeys:{}} onClose={()=>setShowAnswerSheet(false)} onJump={number=>{setShowAnswerSheet(false);handleJump(number)}}/>}
-      {showResultsModal&&scoreResult&&<ResultScreen test={test} result={scoreResult} band={approxBand} elapsedSeconds={Math.round(elapsedSeconds)} mode={mode} notice={historyNotice||historyError} onLeave={onReturnToLibrary} onReview={()=>{void ensureReviewKeys().then(ok=>{if(ok){setShowResultsModal(false);setShowAnswers(true);setShowExplanations(true);if(test.skill==='listening')setListeningReview(true)}})}}/>}
+      {showResultsModal&&scoreResult&&<ResultScreen test={test} result={scoreResult} band={approxBand} elapsedSeconds={Math.round(elapsedSeconds)} mode={mode} notice={ui(historyNotice||historyError)} onLeave={onReturnToLibrary} onReview={()=>{void ensureReviewKeys().then(ok=>{if(ok){setShowResultsModal(false);setShowAnswers(true);setShowExplanations(true);if(test.skill==='listening')setListeningReview(true)}})}}/>}
 
       {/* Content Report Dialog */}
       {showReportModal && (
@@ -1114,7 +1098,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
           }}
         >
           <div className="studio-modal-heading">
-            <h2>Report a Content Issue</h2>
+            <h2>{tr("Report a Content Issue")}</h2>
             <button
               className="studio-quiet"
               onClick={() => setShowReportModal(false)}
@@ -1123,59 +1107,48 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
             </button>
           </div>
 
-          <label className="studio-field">
-            Question Number
-            <Select
+          <label className="studio-field">{tr("Question Number")}<Select
               value={reportQuestion}
               onChange={(e) => setReportQuestion(Number(e.target.value))}
             >
               {allQuestionNumbers.map((n) => (
-                <option key={n} value={n}>
-                  Question {n}
+                <option key={n} value={n}>{tr("Question ")}{n}
                 </option>
               ))}
             </Select>
           </label>
 
-          <label className="studio-field">
-            Issue Category
-            <Select
+          <label className="studio-field">{tr("Issue Category")}<Select
               value={reportCategory}
               onChange={(e) => setReportCategory(e.target.value)}
             >
-              <option value="typo">Wording / Typo in Question</option>
-              <option value="answer">Answer Key Discrepancy</option>
-              <option value="explanation">Explanation Error</option>
-              <option value="missing">Missing Content</option>
-              <option value="other">Other</option>
+              <option value="typo">{tr("Wording / Typo in Question")}</option>
+              <option value="answer">{tr("Answer Key Discrepancy")}</option>
+              <option value="explanation">{tr("Explanation Error")}</option>
+              <option value="missing">{tr("Missing Content")}</option>
+              <option value="other">{tr("Other")}</option>
             </Select>
           </label>
 
-          <label className="studio-field">
-            Description of the problem
-            <textarea
+          <label className="studio-field">{tr("Description of the problem")}<textarea
               rows={4}
               value={reportMessage}
               onChange={(e) => setReportMessage(e.target.value)}
-              placeholder="Explain what is inaccurate or needs correction…"
+              placeholder={tr("Explain what is inaccurate or needs correction…")}
             />
           </label>
 
           <div className="studio-actions" style={{ marginTop: "16px" }}>
-            <button className="studio-primary" onClick={handleSendReport}>
-              Submit Report
-            </button>
+            <button className="studio-primary" onClick={handleSendReport}>{tr("Submit Report")}</button>
             <button
               className="studio-secondary"
               onClick={() => setShowReportModal(false)}
-            >
-              Cancel
-            </button>
+            >{tr("Cancel")}</button>
           </div>
         </dialog>
       )}
 
-      {showDisplayModal&&<Modal className="reading-display-dialog" label="Test settings" onClose={()=>setShowDisplayModal(false)}><div className="studio-modal-heading"><h2>Test settings</h2><button className="quiet-button" aria-label="Close display settings" onClick={()=>setShowDisplayModal(false)}>×</button></div>{test.skill==='listening'&&<div className="listening-settings"><label>Volume <output>{Math.round(volume*100)}%</output><input aria-label="Listening volume" type="range" min={0} max={1} step={.01} value={volume} onInput={e=>setVolume(Number(e.currentTarget.value))} onChange={e=>setVolume(Number(e.target.value))}/></label><label>Playback speed <output>{playbackSpeeds[audioSpeed]}×</output><input aria-label="Listening speed" type="range" min={0} max={9} step={1} value={audioSpeed} disabled={mode==='exam'&&!scored&&!initialSolution} onInput={e=>setAudioSpeed(Number(e.currentTarget.value))} onChange={e=>setAudioSpeed(Number(e.target.value))}/></label></div>}<FontSizeSlider value={textSize} onChange={setTextSize}/><p className="font-size-preview" style={{fontSize:textSize}}>Make reading feel comfortable.</p><div className="studio-actions"><button className="studio-primary" onClick={()=>setShowDisplayModal(false)}>Done</button></div></Modal>}
+      {showDisplayModal&&<Modal className="reading-display-dialog" label={tr("Test settings")} onClose={()=>setShowDisplayModal(false)}><div className="studio-modal-heading"><h2>{tr("Test settings")}</h2><button className="quiet-button" aria-label={tr("Close display settings")} onClick={()=>setShowDisplayModal(false)}>×</button></div>{test.skill==='listening'&&<div className="listening-settings"><label>{tr("Volume ")}<output>{Math.round(volume*100)}%</output><input aria-label={tr("Listening volume")} type="range" min={0} max={1} step={.01} value={volume} onInput={e=>setVolume(Number(e.currentTarget.value))} onChange={e=>setVolume(Number(e.target.value))}/></label><label>{tr("Playback speed ")}<output>{playbackSpeeds[audioSpeed]}×</output><input aria-label={tr("Listening speed")} type="range" min={0} max={9} step={1} value={audioSpeed} disabled={mode==='exam'&&!scored&&!initialSolution} onInput={e=>setAudioSpeed(Number(e.currentTarget.value))} onChange={e=>setAudioSpeed(Number(e.target.value))}/></label></div>}<FontSizeSlider value={textSize} onChange={setTextSize}/><p className="font-size-preview" style={{fontSize:textSize}}>{tr("Make reading feel comfortable.")}</p><div className="studio-actions"><button className="studio-primary" onClick={()=>setShowDisplayModal(false)}>{tr("Done")}</button></div></Modal>}
 
     </div>
   );
@@ -1186,6 +1159,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
 const translationQuotaMessage='Translation provider has reached its free quota. Try again later.';
 
 function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
+ const {ui:tr}=useUiLocale();
   const [translation,setTranslation]=useState('');
   const [error,setError]=useState('');
   const [request,setRequest]=useState(0);
@@ -1207,10 +1181,10 @@ function SelectionTranslation({text,onClose}:{text:string;onClose:()=>void}){
     void translate().catch(e=>{if(!controller.signal.aborted)setError(e.message||'Translation is unavailable.');});
     return ()=>controller.abort();
   },[text,request]);
-  return <Modal label="Vietnamese translation" className="reading-display-dialog" onClose={onClose}>
-    <div className="studio-modal-heading"><h2>Vietnamese translation</h2><button className="quiet-button" onClick={onClose}>Close</button></div>
+  return <Modal label={tr("Vietnamese translation")} className="reading-display-dialog" onClose={onClose}>
+    <div className="studio-modal-heading"><h2>{tr("Vietnamese translation")}</h2><button className="quiet-button" onClick={onClose}>{tr("Close")}</button></div>
     <blockquote>{text}</blockquote>
-    {!request?<><p>Sending this selection shares it with MyMemory, a third-party translation service.</p><button className="studio-primary" onClick={()=>setRequest(1)}>Send for translation</button></>:error?<p role="alert">{error} {error!==translationQuotaMessage&&<button className="quiet-button" onClick={()=>setRequest(n=>n+1)}>Retry</button>}</p>:<p role="status" lang={translation?'vi':'en'}>{translation||'Translating…'}</p>}
-    <small>Translation by MyMemory</small>
+    {!request?<><p>{tr("Sending this selection shares it with MyMemory, a third-party translation service.")}</p><button className="studio-primary" onClick={()=>setRequest(1)}>{tr("Send for translation")}</button></>:error?<p role="alert">{error} {error!==translationQuotaMessage&&<button className="quiet-button" onClick={()=>setRequest(n=>n+1)}>{tr("Retry")}</button>}</p>:<p role="status" lang={translation?'vi':'en'}>{translation||tr("Translating…")}</p>}
+    <small>{tr("Translation by MyMemory")}</small>
   </Modal>;
 }

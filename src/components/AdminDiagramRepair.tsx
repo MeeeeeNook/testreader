@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import React,{useEffect,useRef,useState} from 'react';
 import type {EditablePart} from '../types';
 
@@ -89,6 +90,7 @@ export function replaceMissingReadingDiagram(part:EditablePart,target:DiagramTar
 }
 
 export function AdminDiagramRepair({part,onReplace}:{part:EditablePart;onReplace:(patch:DiagramPatch)=>void}){
+ const {ui:tr}=useUiLocale();
  const targets=missingReadingDiagrams(part);
  const [targetIndex,setTargetIndex]=useState(0);
  const [file,setFile]=useState<File|null>(null);
@@ -104,8 +106,8 @@ export function AdminDiagramRepair({part,onReplace}:{part:EditablePart;onReplace
  const mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;}},[]);
  if(!targets.length&&!notice)return null;
- return <section className="studio-callout" aria-label="Replace missing diagram">
-  <h4>Replace missing diagram</h4>
+ return <section className="studio-callout" aria-label={tr("Replace missing diagram")}>
+  <h4>{tr("Replace missing diagram")}</h4>
   {notice&&<p role="status">{notice}</p>}
   {target&&<form onSubmit={async event=>{
    event.preventDefault();
@@ -125,19 +127,16 @@ export function AdminDiagramRepair({part,onReplace}:{part:EditablePart;onReplace
    }catch(failure){if(mounted.current)setError((failure as Error).message);}
    finally{if(mounted.current)setBusy(false);}
   }}>
-   {targets.length>1?<label className="studio-field">Missing diagram
-    <select value={activeIndex} disabled={busy} onChange={e=>{setTargetIndex(Number(e.target.value));setFile(null);setAlt('');setFileVersion(v=>v+1);setError('');}}>
+   {targets.length>1?<label className="studio-field">{tr("Missing diagram")}<select value={activeIndex} disabled={busy} onChange={e=>{setTargetIndex(Number(e.target.value));setFile(null);setAlt('');setFileVersion(v=>v+1);setError('');}}>
      {targets.map((t,i)=><option key={t.field+':'+t.index} value={i}>{fieldLabel[t.field]} · {t.filename}{targets.some((other,j)=>j!==i&&other.field===t.field&&other.filename===t.filename)?' ('+(t.index+1)+')':''}</option>)}
     </select>
    </label>:<p>{fieldLabel[target.field]} · {target.filename}</p>}
-   <label className="studio-field">PNG file (up to 45 KiB)
-    <input key={fileVersion} type="file" accept="image/png,.png" disabled={busy} required onChange={e=>{setFile(e.currentTarget.files?.[0]??null);setError('');}}/>
+   <label className="studio-field">{tr("PNG file (up to 45 KiB)")}<input key={fileVersion} type="file" accept="image/png,.png" disabled={busy} required onChange={e=>{setFile(e.currentTarget.files?.[0]??null);setError('');}}/>
    </label>
-   <label className="studio-field">Image description
-    <input value={alt} maxLength={160} required disabled={busy} placeholder="Describe the diagram without giving away answers" onChange={e=>setAlt(e.target.value)}/>
+   <label className="studio-field">{tr("Image description")}<input value={alt} maxLength={160} required disabled={busy} placeholder={tr("Describe the diagram without giving away answers")} onChange={e=>setAlt(e.target.value)}/>
    </label>
    {error&&<p role="alert">{error}</p>}
-   <button type="submit" className="studio-secondary" disabled={busy||!file||!alt.trim()}>{busy?'Checking PNG…':'Replace in draft'}</button>
+   <button type="submit" className="studio-secondary" disabled={busy||!file||!alt.trim()}>{busy?tr("Checking PNG…"):tr("Replace in draft")}</button>
   </form>}
  </section>;
 }

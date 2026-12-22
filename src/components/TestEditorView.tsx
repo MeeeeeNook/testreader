@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import {initialEditorPartIndex} from '../services/adminContentSearch';
 import {TestCoverUpload} from './TestCoverUpload';
 import {ListeningMediaEditor} from './ListeningMediaEditor';
@@ -34,6 +35,7 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
   onClose,
   onNotify,
 }) => {
+ const {ui:tr}=useUiLocale();
   const [test, setTest] = useState<EditableTest>(JSON.parse(JSON.stringify(initialTest)));
   const [currentPartIndex, setCurrentPartIndex] = useState(()=>initialEditorPartIndex(initialTest.parts,initialSectionId));
   const [showAddQuestionModal, setShowAddQuestionModal] = useState(false);
@@ -218,71 +220,55 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
     <div style={{ paddingBottom: '60px' }}>
       <div className="studio-page-head">
         <div>
-          <div className="studio-eyebrow">CREATE & REFINE</div>
-          <h1 className="studio-heading">Test Editor</h1>
-          <p className="studio-lead">
-            Edit passages, questions, answers and explanations.
-          </p>
+          <div className="studio-eyebrow">{tr("CREATE & REFINE")}</div>
+          <h1 className="studio-heading">{tr("Test Editor")}</h1>
+          <p className="studio-lead">{tr("Edit passages, questions, answers and explanations.")}</p>
         </div>
 
         <div className="studio-actions">
-          {test.skill==='listening'&&<a className="studio-secondary" href="/admin/tests" target="_blank" rel="noopener noreferrer">Reviewed Listening repairs (new tab)</a>}
-          <button className="studio-secondary" onClick={() => onPreview(test)}>
-            Preview Test
-          </button>
+          {test.skill==='listening'&&<a className="studio-secondary" href="/admin/tests" target="_blank" rel="noopener noreferrer">{tr("Reviewed Listening repairs (new tab)")}</a>}
+          <button className="studio-secondary" onClick={() => onPreview(test)}>{tr("Preview Test")}</button>
           <button
             className="studio-secondary"
             onClick={() => handleCommit('draft')}
             disabled={saving||coverBusy||audioBusy}
-          >
-            Save Whole-Test Draft
-          </button>
+          >{tr("Save Whole-Test Draft")}</button>
           <button
             className="studio-primary"
             onClick={() => handleCommit('published')}
             disabled={saving||coverBusy||audioBusy}
-          >
-            Publish Whole Test to Library
-          </button>
-          <button className="studio-quiet" onClick={onClose}>
-            Back
-          </button>
+          >{tr("Publish Whole Test to Library")}</button>
+          <button className="studio-quiet" onClick={onClose}>{tr("Back")}</button>
         </div>
       </div>
 
       <details className="studio-panel test-audit" open={issues.length > 0}>
-        <summary>Content check · {issues.length ? `${issues.length} items to review` : "Ready"}</summary>
-        {issues.length ? <ul>{issues.map((issue,index)=><li key={index}>{issue}</li>)}</ul> : <p>Titles, answer keys and controls are present.</p>}
+        <summary>{tr("Content check · ")}{issues.length ? `${issues.length} items to review` : tr("Ready")}</summary>
+        {issues.length ? <ul>{issues.map((issue,index)=><li key={index}>{issue}</li>)}</ul> : <p>{tr("Titles, answer keys and controls are present.")}</p>}
       </details>
       {/* Meta Properties Panel */}
       <div className="studio-panel">
         <div className="studio-form-grid">
-          <label className="studio-field">
-            Test Title
-            <input
+          <label className="studio-field">{tr("Test Title")}<input
               value={test.title}
               onChange={(e) => setTest({ ...test, title: e.target.value })}
-              placeholder="e.g. Cambridge 18 — Reading Test 1"
+              placeholder={tr("e.g. Cambridge 18 — Reading Test 1")}
             />
           </label>
 
           <FolderPicker folders={folders} value={test.folderId||""} onChange={id=>setTest({...test,folderId:id||null,folderPath:folderLocation(id,folders)})}/>
 
 
-          <label className="studio-field">
-            Skill
-            <Select
+          <label className="studio-field">{tr("Skill")}<Select
               value={test.skill}
               onChange={(e) => setTest({ ...test, skill: e.target.value as 'reading'|'listening', duration:e.target.value==='listening'?40:60 })}
             >
-              <option value="reading">Reading</option>
-              <option value="listening">Listening</option>
+              <option value="reading">{tr("Reading")}</option>
+              <option value="listening">{tr("Listening")}</option>
             </Select>
           </label>
 
-          <label className="studio-field">
-            Default Duration (Minutes)
-            <input
+          <label className="studio-field">{tr("Default Duration (Minutes)")}<input
               type="number"
               value={test.duration}
               onChange={(e) => setTest({ ...test, duration: Number(e.target.value) })}
@@ -304,33 +290,26 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
             {idx + 1}. {p.title || `Passage ${idx + 1}`}
           </button>
         ))}
-        <button className="studio-secondary" onClick={handleAddSection}>
-          + Add Section
-        </button>
+        <button className="studio-secondary" onClick={handleAddSection}>{tr("+ Add Section")}</button>
       </div>
 
       {/* Section Content Panel */}
       <div className="studio-panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <label className="studio-field" style={{ margin: 0, flex: 1, maxWidth: '400px' }}>
-            Passage / Section Title
-            <input
+          <label className="studio-field" style={{ margin: 0, flex: 1, maxWidth: '400px' }}>{tr("Passage / Section Title")}<input
               value={part.title}
               onChange={(e) => {const title=e.target.value;updatePart(p=>{const root=document.createElement('div');root.innerHTML=p.passageHtml;const heading=Array.from(root.querySelectorAll('h1,h2,h3,h4')).find(h=>h.textContent?.trim()===p.title.trim());if(heading){heading.textContent=title;p.passageHtml=root.innerHTML;}p.title=title;});}}
             />
           </label>
 
-          <label className="studio-field" style={{margin:"0 15px"}}>Passage / Section number
-            <Select value={part.position || currentPartIndex + 1} onChange={e=>updatePart(p=>{p.position=Number(e.target.value);})}>{Array.from({length:test.skill==='reading'?3:4},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</Select>
+          <label className="studio-field" style={{margin:"0 15px"}}>{tr("Passage / Section number")}<Select value={part.position || currentPartIndex + 1} onChange={e=>updatePart(p=>{p.position=Number(e.target.value);})}>{Array.from({length:test.skill==='reading'?3:4},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</Select>
           </label>
-          <button className="studio-secondary" onClick={()=>updatePart(p=>{p.title=passageTitle(p.passageHtml,'',currentPartIndex);})}>Detect title</button>
+          <button className="studio-secondary" onClick={()=>updatePart(p=>{p.title=passageTitle(p.passageHtml,'',currentPartIndex);})}>{tr("Detect title")}</button>
           <button
             className="studio-quiet studio-danger"
             onClick={handleRemoveSection}
             disabled={test.parts.length <= 1}
-          >
-            Remove This Section
-          </button>
+          >{tr("Remove This Section")}</button>
         </div>
 
         {test.skill==='listening'&&<ListeningMediaEditor test={test} onChange={setTest} onBusyChange={setAudioBusy} onUpload={async (file,onProgress)=>{const blob=new Blob([file],{type:audioMime(file.name)});const id=createId();const url=await firestoreAdapter.uploadMedia(blob,`tests/${test.id}/audio/${id}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`,(sent,total)=>onProgress?.(100*sent/Math.max(1,total)));return {id,name:file.name,url,size:file.size};}}/>}
@@ -338,28 +317,24 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
         {/* Passage / Transcript Editor */}
         <div style={{ marginTop: '20px' }}>
           <div className="studio-heading-line" style={{ marginBottom: '8px' }}>
-            <h4 style={{ margin: 0 }}>Passage / Transcript Content</h4>
+            <h4 style={{ margin: 0 }}>{tr("Passage / Transcript Content")}</h4>
             <div className="editor-toolbar">
-              <label className="studio-quiet" style={{ cursor: 'pointer' }}>
-                + Add Diagram / Image
-                <input type="file" accept="image/*" hidden onChange={handleImageUpload} />
+              <label className="studio-quiet" style={{ cursor: 'pointer' }}>{tr("+ Add Diagram / Image")}<input type="file" accept="image/*" hidden onChange={handleImageUpload} />
               </label>
             </div>
           </div>
 
-          <RichEditor documentId={part.id+':passage'} label={test.skill==='listening'?'Transcript (solution screen only)':'Reading passage'} value={part.passageHtml} slots={part.slots} onUploadImage={uploadEditorImage} onChange={html=>updatePart(p=>{p.passageHtml=html;})}/>
+          <RichEditor documentId={part.id+':passage'} label={test.skill==='listening'?tr("Transcript (solution screen only)"):tr("Reading passage")} value={part.passageHtml} slots={part.slots} onUploadImage={uploadEditorImage} onChange={html=>updatePart(p=>{p.passageHtml=html;})}/>
         </div>
 
         {/* Question Layout Editor */}
         <div style={{ marginTop: '24px' }}>
           <div className="studio-heading-line" style={{ marginBottom: '8px' }}>
-            <h4 style={{ margin: 0 }}>Question Instructions & Layout</h4>
-            <span className="studio-small">
-              Answer fields appear as question chips.
-            </span>
+            <h4 style={{ margin: 0 }}>{tr("Question Instructions & Layout")}</h4>
+            <span className="studio-small">{tr("Answer fields appear as question chips.")}</span>
           </div>
 
-          <RichEditor documentId={part.id+':questions'} label="Questions" value={part.questionHtml} slots={part.slots} onUploadImage={uploadEditorImage} onChange={html=>updatePart(p=>{p.questionHtml=html;})}/>
+          <RichEditor documentId={part.id+':questions'} label={tr("Questions")} value={part.questionHtml} slots={part.slots} onUploadImage={uploadEditorImage} onChange={html=>updatePart(p=>{p.questionHtml=html;})}/>
         </div>
       </div>
 
@@ -374,16 +349,12 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
       {/* Question Items & Answers Accordion */}
       <div className="studio-panel">
         <div className="studio-heading-line" style={{ marginBottom: '18px' }}>
-          <h3 style={{ margin: 0 }}>Answer Keys & Explanations ({part.questions.length} Questions)</h3>
-          <button className="studio-primary" onClick={() => setShowAddQuestionModal(true)}>
-            + Add Question Field
-          </button>
+          <h3 style={{ margin: 0 }}>{tr("Answer Keys & Explanations (")}{part.questions.length}{tr(" Questions)")}</h3>
+          <button className="studio-primary" onClick={() => setShowAddQuestionModal(true)}>{tr("+ Add Question Field")}</button>
         </div>
 
         {part.questions.length === 0 ? (
-          <div className="studio-empty">
-            No questions added to this section yet. Click "+ Add Question Field" above.
-          </div>
+          <div className="studio-empty">{tr("No questions added to this section yet. Click \"+ Add Question Field\" above.")}</div>
         ) : (
           <div style={{ display: 'grid', gap: '10px' }}>
             {part.questions.map((q) => {
@@ -391,23 +362,18 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
               return (
                 <details key={q.number} className="editor-question" onToggle={e=>{const open=e.currentTarget.open;setOpenQuestions(items=>open?[...new Set([...items,q.number])]:items.filter(n=>n!==q.number));}}>
                   <summary>
-                    <strong>Question {q.number}</strong>
-                    <span style={{ marginLeft: '12px', color: 'var(--teal)', fontSize: '12px' }}>
-                      Key: {q.answer || '(Not set)'}
+                    <strong>{tr("Question ")}{q.number}</strong>
+                    <span style={{ marginLeft: '12px', color: 'var(--teal)', fontSize: '12px' }}>{tr("Key: ")}{q.answer || tr("(Not set)")}
                     </span>
                     {q.missing && (
-                      <span className="studio-tag studio-danger" style={{ marginLeft: '8px' }}>
-                        Ungraded (Missing Source)
-                      </span>
+                      <span className="studio-tag studio-danger" style={{ marginLeft: '8px' }}>{tr("Ungraded (Missing Source)")}</span>
                     )}
                   </summary>
 
                   <div style={{ paddingTop: '12px' }}>
                     {slot && (
                       <div className="studio-form-grid" style={{ marginBottom: '12px' }}>
-                        <label className="studio-field">
-                          Input Type
-                          <Select
+                        <label className="studio-field">{tr("Input Type")}<Select
                             value={slot.type}
                             onChange={(e) => {
                               const newType = e.target.value as any;
@@ -419,17 +385,15 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
                               });
                             }}
                           >
-                            <option value="text">Fill in the blank / Short text</option>
-                            <option value="select">Dropdown Matching</option>
-                            <option value="radio">Multiple Choice (Single answer)</option>
-                            <option value="multi">Multiple Choice (Choose multiple)</option>
+                            <option value="text">{tr("Fill in the blank / Short text")}</option>
+                            <option value="select">{tr("Dropdown Matching")}</option>
+                            <option value="radio">{tr("Multiple Choice (Single answer)")}</option>
+                            <option value="multi">{tr("Multiple Choice (Choose multiple)")}</option>
                           </Select>
                         </label>
 
                         {slot.type !== 'text' && (
-                          <label className="studio-field">
-                            Options (format: value | label, one per line)
-                            <textarea
+                          <label className="studio-field">{tr("Options (format: value | label, one per line)")}<textarea
                               rows={3}
                               value={slot.options.map((o) => `${o.value} | ${o.label}`).join('\n')}
                               onChange={(e) => {
@@ -452,9 +416,7 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
                       </div>
                     )}
 
-                    <label className="studio-field">
-                      Accepted Answer(s) — separate alternative variants with ||
-                      <input
+                    <label className="studio-field">{tr("Accepted Answer(s) — separate alternative variants with ||")}<input
                         value={q.answer}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -463,13 +425,11 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
                             if (targetQ) targetQ.answer = val;
                           });
                         }}
-                        placeholder="e.g. TRUE or False or 15% || 15 percent"
+                        placeholder={tr("e.g. TRUE or False or 15% || 15 percent")}
                       />
                     </label>
 
-                    <label className="studio-field">
-                      Reference Quote from Passage (for "Locate quote in passage" button)
-                      <input
+                    <label className="studio-field">{tr("Reference Quote from Passage (for \"Locate quote in passage\" button)")}<input
                         value={q.referenceQuote || ''}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -478,13 +438,11 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
                             if (targetQ) targetQ.referenceQuote = val;
                           });
                         }}
-                        placeholder="Exact snippet from passage where the answer is found"
+                        placeholder={tr("Exact snippet from passage where the answer is found")}
                       />
                     </label>
 
-                    <label className="studio-field">
-                      Explanation (optional, displayed in review and practice mode)
-                      {openQuestions.includes(q.number)&&<RichEditor documentId={part.id+':explanation:'+q.number} label={'Explanation '+q.number} value={q.explanationHtml||''} onUploadImage={uploadEditorImage} onChange={html=>updatePart(p=>{const question=p.questions.find(item=>item.number===q.number);if(question)question.explanationHtml=html;})}/>} 
+                    <label className="studio-field">{tr("Explanation (optional, displayed in review and practice mode)")}{openQuestions.includes(q.number)&&<RichEditor documentId={part.id+':explanation:'+q.number} label={tr("Explanation ")+q.number} value={q.explanationHtml||''} onUploadImage={uploadEditorImage} onChange={html=>updatePart(p=>{const question=p.questions.find(item=>item.number===q.number);if(question)question.explanationHtml=html;})}/>} 
                     </label>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px' }}>
@@ -499,15 +457,12 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
                               if (targetQ) targetQ.missing = checked;
                             });
                           }}
-                        />
-                        Source question is missing — mark ungraded (do not penalize student)
-                      </label>
+                        />{tr("Source question is missing — mark ungraded (do not penalize student)")}</label>
 
                       <button
                         className="studio-quiet studio-danger"
                         onClick={() => handleRemoveQuestion(q.number)}
-                      >
-                        Remove Question {q.number}
+                      >{tr("Remove Question ")}{q.number}
                       </button>
                     </div>
                   </div>
@@ -526,46 +481,35 @@ export const TestEditorView: React.FC<TestEditorViewProps> = ({
           style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 120 }}
         >
           <div className="studio-modal-heading">
-            <h2>Add Question Field</h2>
+            <h2>{tr("Add Question Field")}</h2>
             <button className="studio-quiet" onClick={() => setShowAddQuestionModal(false)}>
               ✕
             </button>
           </div>
 
-          <label className="studio-field">
-            Question Type
-            <Select
+          <label className="studio-field">{tr("Question Type")}<Select
               value={newQuestionType}
               onChange={(e) => setNewQuestionType(e.target.value as any)}
             >
-              <option value="text">Fill in the blank / Short text</option>
-              <option value="select">Matching / Headings dropdown</option>
-              <option value="radio">Multiple Choice (Single answer)</option>
-              <option value="multi">Multiple Choice (Choose Two)</option>
+              <option value="text">{tr("Fill in the blank / Short text")}</option>
+              <option value="select">{tr("Matching / Headings dropdown")}</option>
+              <option value="radio">{tr("Multiple Choice (Single answer)")}</option>
+              <option value="multi">{tr("Multiple Choice (Choose Two)")}</option>
             </Select>
           </label>
 
-          <label className="studio-field">
-            Question Stem / Label (optional)
-            <input
+          <label className="studio-field">{tr("Question Stem / Label (optional)")}<input
               value={newQuestionLabel}
               onChange={(e) => setNewQuestionLabel(e.target.value)}
-              placeholder="e.g. Which paragraph contains the following information?"
+              placeholder={tr("e.g. Which paragraph contains the following information?")}
             />
           </label>
 
-          <p className="studio-small">
-            The new question placeholder chip will be appended to the question layout. You can move or
-            style it anywhere inside the question wording.
-          </p>
+          <p className="studio-small">{tr("The new question placeholder chip will be appended to the question layout. You can move or style it anywhere inside the question wording.")}</p>
 
           <div className="studio-actions" style={{ marginTop: '20px' }}>
-            <button className="studio-primary" onClick={handleAddQuestionConfirm}>
-              Add Question
-            </button>
-            <button className="studio-secondary" onClick={() => setShowAddQuestionModal(false)}>
-              Cancel
-            </button>
+            <button className="studio-primary" onClick={handleAddQuestionConfirm}>{tr("Add Question")}</button>
+            <button className="studio-secondary" onClick={() => setShowAddQuestionModal(false)}>{tr("Cancel")}</button>
           </div>
         </dialog>
       )}

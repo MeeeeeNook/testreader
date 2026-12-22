@@ -1,3 +1,5 @@
+import {useUiLanguage as useUiLocale} from "./services/i18n";
+import {useUiLanguage} from "./services/i18n";
 import {knownListeningExamNotice,knownListeningPlayback,prepareKnownListeningAudio} from './services/knownListeningAudio';
 import {listeningMiniClip} from "./services/listeningTimeline";
 import {createTestLaunch} from './services/sessionLaunch';
@@ -82,6 +84,8 @@ import { LeaveTestDialog } from "./components/LeaveTestDialog";
 import {rememberBrowse,returnPath} from "./services/returnPath.js";
 
 export default function App() {
+ const {ui:tr}=useUiLocale();
+  const {language,vi,ui}=useUiLanguage();
   const {
     page,
     location,
@@ -131,7 +135,7 @@ export default function App() {
         fontSize: 18,
         favorites: [],
         ...saved,
-        language: "en", theme: "light",
+        language, theme: "light",
         id: "guest",
         email: "",
         status: "active",
@@ -142,7 +146,7 @@ export default function App() {
         email: "",
         name: "Learner",
         target: 7.5,
-        language: "en",
+        language,
         theme: "light",
         fontSize: 18,
         favorites: [],
@@ -242,7 +246,7 @@ export default function App() {
       );
       setSuspended(state.suspended);
       if (state.profile) {
-        setProfile({...state.profile,language:"en",theme:"light"});
+        setProfile({...state.profile,language:state.profile.language||"en",theme:"light"});
       } else {
         let prefs = {};
         try {
@@ -256,7 +260,7 @@ export default function App() {
           fontSize: 18,
           favorites: [],
           ...prefs,
-          language: "en", theme: "light",
+          language, theme: "light",
           id: "guest",
           email: "",
           status: "active",
@@ -275,7 +279,7 @@ export default function App() {
       "--study-font-size",
       `${profile.fontSize}px`,
     );
-    document.documentElement.lang = "en";
+    // Locale is managed by UiLanguageProvider.
     document.documentElement.style.colorScheme = "light";
   }, [profile.theme, profile.fontSize, profile.language]);
 
@@ -524,7 +528,7 @@ export default function App() {
 
   // Profile update handler
   const handleUpdateProfile = async (updates: Partial<UserProfile>) => {
-    const updated = { ...profile, ...updates, language: "en" as const, theme: "light" as const };
+    const updated = { ...profile, ...updates, language, theme: "light" as const };
     setProfile(updated);
     try {
       localStorage.setItem(
@@ -543,7 +547,7 @@ export default function App() {
 
   // Vocabulary handlers
   const handleSaveWord = async (word: Partial<VocabularyItem>) => {
-    if (!user) { notify(false ? "Đăng nhập để lưu từ vựng." : "Sign in to save vocabulary."); throw new Error("Sign in to save vocabulary."); }
+    if (!user) { notify(vi ? "Đăng nhập để lưu từ vựng." : "Sign in to save vocabulary."); throw new Error("Sign in to save vocabulary."); }
     const owner=user.uid;
     if(word.id&&deletedVocabularyIds.current.has(word.id))return;
     if(!word.meaning?.trim())word={...word,...await lookupVocabulary(word.word||'',word.example||'')};
@@ -962,30 +966,30 @@ export default function App() {
   // Breadcrumb generation
   const getCrumb = () => {
     switch (route) {
-      case "home": return false ? "Trang chủ" : "Home";
+      case "home": return vi ? "Trang chủ" : "Home";
       case "practice": return "Practice Test";
       case "full": return "Full Test";
       case "full-exam": return new URLSearchParams(window.location.search).get("exam") ? "Test from your teacher" : "Create full test";
       case "teacher-tests": return "Teacher tests";
-      case "knowledge": return false ? "Chia sẻ kiến thức" : "Learning guides";
+      case "knowledge": return vi ? "Chia sẻ kiến thức" : "Learning guides";
       case "forum": return "Forum";
-      case "contribute": return false ? "Contributions" : "Contribute";
+      case "contribute": return vi ? "Contributions" : "Contribute";
       case "content-admin": return "Manage articles";
       case "contributions-admin": return "Review contributions";
       case "library":
-        return false ? "Thư viện đề thi" : "Test library";
+        return vi ? "Thư viện đề thi" : "Test library";
       case "mock":
-        return false ? "Thi thử đầy đủ" : "Full mock test";
+        return vi ? "Thi thử đầy đủ" : "Full mock test";
       case "progress":
-        return false ? "Tiến độ của tôi" : "My progress";
+        return vi ? "Tiến độ của tôi" : "My progress";
       case "vocabulary":
-        return false ? "Sổ từ vựng" : "Vocabulary notebook";
+        return vi ? "Sổ từ vựng" : "Vocabulary notebook";
       case "settings":
-        return false
+        return vi
           ? "Cài đặt & dữ liệu"
           : "Settings & data";
       case "admin":
-        return false
+        return vi
           ? "Quản trị nội dung"
           : "Content administration";
       case "editor":
@@ -1029,7 +1033,7 @@ export default function App() {
           onSaveVocabulary={handleSaveWord}
           onNotify={notify}
         />
-        {toastMessage && <div className="toast visible" role="status" aria-live="polite">{toastMessage}</div>}
+        {toastMessage && <div className="toast visible" role="status" aria-live="polite">{ui(toastMessage)}</div>}
       </>
     );
   }
@@ -1059,57 +1063,45 @@ export default function App() {
               fontSize: "13px",
             }}
           >
-            <strong>Account Notice:</strong> Your student account is currently
-            suspended. Practice history and vocabulary saves are disabled.
-            Contact an administrator to restore access.
-          </div>
+            <strong>{tr("Account Notice:")}</strong>{tr(" Your student account is currently suspended. Practice history and vocabulary saves are disabled. Contact an administrator to restore access.")}</div>
         )}
 
         <div className={userRole === "admin" && ["admin","students","editor","content-admin","contributions-admin"].includes(route) ? "admin-shell" : undefined}>
         {userRole === "admin" && ["admin","students","editor","content-admin","contributions-admin"].includes(route) && <AdminSidebar location={location} onNavigate={navigate} tests={tests} learners={learners} reportCount={reports.filter(r=>r.status==="open").length} />}
         <main id="studioContent">
           <React.Suspense
-            fallback={<div className="studio-empty">Loading page…</div>}
+            fallback={<div className="studio-empty">{tr("Loading page…")}</div>}
           >
             {!authReady && (
-              <div className="studio-callout" role="status">
-                Connecting your account… You can browse as a guest.
-              </div>
+              <div className="studio-callout" role="status">{tr("Connecting your account… You can browse as a guest.")}</div>
             )}
             {authReady && user && ["progress", "settings"].includes(route) && (
               <div className="history-sync" role="status">
                 {syncStatus === "local"
-                  ? "Sign in before submitting to save your results."
+                  ? tr("Sign in before submitting to save your results.")
                   : syncStatus === "syncing"
-                    ? "Syncing your history…"
+                    ? tr("Syncing your history…")
                     : syncStatus === "synced"
-                      ? "History synced with your account."
-                      : "History is safe on this device. Cloud sync will retry when connected."}
+                      ? tr("History synced with your account.")
+                      : tr("History is safe on this device. Cloud sync will retry when connected.")}
                 {syncStatus === "offline" && (
                   <button
                     className="studio-quiet"
                     onClick={() => void runHistorySync()}
-                  >
-                    Retry sync
-                  </button>
+                  >{tr("Retry sync")}</button>
                 )}
               </div>
             )}
             {catalogError && ["library", "practice", "full", "folder"].includes(route) && (
-              <div className="studio-callout" role="alert">
-                Library unavailable: {catalogError}{" "}
+              <div className="studio-callout" role="alert">{tr("Library unavailable: ")}{catalogError}{" "}
                 <button
                   className="studio-secondary"
                   onClick={() => void loadData()}
-                >
-                  Retry
-                </button>
+                >{tr("Retry")}</button>
               </div>
             )}
             {pageLoading && (
-              <div className="studio-empty" role="status">
-                Opening page…
-              </div>
+              <div className="studio-empty" role="status">{tr("Opening page…")}</div>
             )}
             {(pageError ||
               route === "notfound" ||
@@ -1117,30 +1109,25 @@ export default function App() {
                 (["admin", "editor", "students", "content-admin", "contributions-admin"].includes(route)) &&
                 userRole !== "admin")) && (
               <div className="studio-panel">
-                <h1>Page unavailable</h1>
+                <h1>{tr("Page unavailable")}</h1>
                 <p>
                   {pageError ||
-                    "This page does not exist or requires the library owner account."}
+                    tr("This page does not exist or requires the library owner account.")}
                 </p>
                 <button
                   className="studio-primary"
                   onClick={() => setRoute("library")}
-                >
-                  Go to library
-                </button>
+                >{tr("Go to library")}</button>
               </div>
             )}
             {userRole === "admin" &&
               (route === "admin" || route === "students") &&
               adminDataError && (
-                <div className="studio-callout" role="alert">
-                  Could not load all admin data: {adminDataError}{" "}
+                <div className="studio-callout" role="alert">{tr("Could not load all admin data: ")}{adminDataError}{" "}
                   <button
                     className="studio-secondary"
                     onClick={() => void loadData()}
-                  >
-                    Retry
-                  </button>
+                  >{tr("Retry")}</button>
                 </div>
               )}
             {route === "sign-in" && <SignInView location={location} onNavigate={navigate}/>}
@@ -1151,7 +1138,7 @@ export default function App() {
 
 
             {["content-admin", "contributions-admin"].includes(route) && userRole === "admin" && <AdminCatalogGate ready={adminCatalogReady} error={catalogError} retrying={adminCatalogRetrying} onRetry={retryAdminCatalog}><ContentAdminView key={route} contributions={route === "contributions-admin"} onUploadFiles={handleUploadFiles} /></AdminCatalogGate>}
-            {["progress", "vocabulary"].includes(route) && !user && <LoginNotice vi={false} text={false ? "Đăng nhập để lưu từ vựng, điểm và lịch sử làm bài. Mọi đề đều miễn phí, không cần đăng nhập để luyện tập." : "Sign in to save vocabulary, scores and history. All tests are free and open to guests."} />}
+            {["progress", "vocabulary"].includes(route) && !user && <LoginNotice vi={vi} text={vi ? "Đăng nhập để lưu từ vựng, điểm và lịch sử làm bài. Mọi đề đều miễn phí, không cần đăng nhập để luyện tập." : tr("Sign in to save vocabulary, scores and history. All tests are free and open to guests.")} />}
 
             {route === 'teacher-tests'&&authReady&&<TeacherTestsView canTeach={isTeacher||userRole==='admin'} checking={!roleChecked&&userRole!=='admin'} signedIn={!!user} tests={visibleCatalog} location={location} onNavigate={navigate} onNotify={notify}/>}
             {route === 'full-exam'&&<FullExamView catalogLoaded={catalogLoaded} canManageTeacherExams={isTeacher||userRole==='admin'} key={profile.id+':'+location} tests={visibleCatalog} profile={profile} location={location} onNavigate={navigate} onNotify={notify} onSaveVocabulary={handleSaveWord} onHistorySaved={()=>setAttempts(readAttempts(localStorage,profile.id))}/>}
@@ -1320,7 +1307,7 @@ export default function App() {
 
         <footer className="studio-footer">
           <div>IELTS studio</div>
-          <div>Reading & Listening practice</div>
+          <div>{tr("Reading & Listening practice")}</div>
         </footer>
       </div>
 
@@ -1356,7 +1343,7 @@ export default function App() {
           }}
         >
           <div className="studio-modal-heading">
-            <h2>{uploadReport ? "Upload Report" : "Importing Tests"}</h2>
+            <h2>{uploadReport ? tr("Upload Report") : tr("Importing Tests")}</h2>
             {uploadReport && (
               <button
                 className="studio-quiet"
@@ -1370,33 +1357,31 @@ export default function App() {
           {uploadProgress && (
             <div className="studio-drop">
               <strong>{uploadProgress}</strong>
-              <div className="import-progress-track"><progress aria-label="Import progress" max={100} value={importProgress.percent}/><strong>{Math.floor(importProgress.percent)}%</strong></div>
+              <div className="import-progress-track"><progress aria-label={tr("Import progress")} max={100} value={importProgress.percent}/><strong>{Math.floor(importProgress.percent)}%</strong></div>
               <p role="status">{importProgress.label}</p><p className="import-progress-file">{importProgress.detail}</p>
-              {queueRows.length>0&&<section aria-label="File upload queue" style={{maxHeight:'32vh',overflowY:'auto',textAlign:'left'}}>{queueRows.map(row=><div key={row.id} style={{padding:'9px 0',borderBottom:'1px solid #ddd'}}><strong style={{fontSize:12,overflowWrap:'anywhere'}}>{row.name}</strong>{row.context&&<small style={{display:'block',overflowWrap:'anywhere'}}>{row.context}</small>}<div style={{display:'flex',alignItems:'center',gap:10}}><progress aria-label={row.name+' progress'} max={100} value={row.percent}/><span style={{fontSize:11}}>{row.phase}{row.attempt>1?' · retry '+(row.attempt-1):''}</span></div>{row.error&&<small role="alert">{row.error}</small>}</div>)}</section>}
-              <p>Up to 3 recordings compress and 3 files upload at once. Large audio files can take a few minutes. A stalled upload stops with a diagnostic error after 120 seconds without progress.</p>
+              {queueRows.length>0&&<section aria-label={tr("File upload queue")} style={{maxHeight:'32vh',overflowY:'auto',textAlign:'left'}}>{queueRows.map(row=><div key={row.id} style={{padding:'9px 0',borderBottom:'1px solid #ddd'}}><strong style={{fontSize:12,overflowWrap:'anywhere'}}>{row.name}</strong>{row.context&&<small style={{display:'block',overflowWrap:'anywhere'}}>{row.context}</small>}<div style={{display:'flex',alignItems:'center',gap:10}}><progress aria-label={row.name+tr(" progress")} max={100} value={row.percent}/><span style={{fontSize:11}}>{row.phase}{row.attempt>1?tr(" · retry ")+(row.attempt-1):''}</span></div>{row.error&&<small role="alert">{row.error}</small>}</div>)}</section>}
+              <p>{tr("Up to 3 recordings compress and 3 files upload at once. Large audio files can take a few minutes. A stalled upload stops with a diagnostic error after 120 seconds without progress.")}</p>
             </div>
           )}
 
           {uploadReport && (
             <div>
               <p>
-                <strong>{uploadReport.imported}</strong> tests imported · <strong>{uploadReport.duplicates}</strong> content matches imported as copies.
-              </p>
+                <strong>{uploadReport.imported}</strong>{tr(" tests imported · ")}<strong>{uploadReport.duplicates}</strong>{tr(" content matches imported as copies.")}</p>
 
-              {!!uploadReport.audioOriginalBytes&&<p>Audio size: {(uploadReport.audioOriginalBytes/1048576).toFixed(1)} MB to {((uploadReport.audioStoredBytes||0)/1048576).toFixed(1)} MB ({Math.round(100*(1-(uploadReport.audioStoredBytes||0)/uploadReport.audioOriginalBytes))}% smaller).</p>}
+              {!!uploadReport.audioOriginalBytes&&<p>{tr("Audio size: ")}{(uploadReport.audioOriginalBytes/1048576).toFixed(1)} MB to {((uploadReport.audioStoredBytes||0)/1048576).toFixed(1)} MB ({Math.round(100*(1-(uploadReport.audioStoredBytes||0)/uploadReport.audioOriginalBytes))}% smaller).</p>}
               {uploadReport.errors.length > 0 && (
                 <div
                   className="studio-callout"
                   style={{ color: "#842f1f", background: "#faf0ed" }}
                 >
-                  <strong>
-                    Issues Encountered ({uploadReport.errors.length}):
+                  <strong>{tr("Issues Encountered (")}{uploadReport.errors.length}):
                   </strong>
                   <ul style={{ margin: "6px 0 0", paddingLeft: "18px" }}>
                     {uploadReport.errors.map((err, i) => (
                       <li key={i}>{err}</li>
                     ))}
-                  </ul><label>Copyable error details<textarea className="import-error-details" aria-label="Upload error details" readOnly value={uploadReport.errors.join('\n')} onFocus={e=>e.target.select()}/></label><button className="studio-secondary" onClick={()=>void navigator.clipboard.writeText(uploadReport.errors.join('\n')).then(()=>notify('Error details copied.')).catch(()=>notify('Select the error details and copy them.'))}>Copy error details</button>
+                  </ul><label>{tr("Copyable error details")}<textarea className="import-error-details" aria-label={tr("Upload error details")} readOnly value={uploadReport.errors.join('\n')} onFocus={e=>e.target.select()}/></label><button className="studio-secondary" onClick={()=>void navigator.clipboard.writeText(uploadReport.errors.join('\n')).then(()=>notify('Error details copied.')).catch(()=>notify('Select the error details and copy them.'))}>{tr("Copy error details")}</button>
                 </div>
               )}
 
@@ -1410,9 +1395,7 @@ export default function App() {
                 <button
                   className="studio-primary"
                   onClick={() => {setUploadReport(null);if(importPlanRef.current)setImportPlan(importPlanRef.current);}}
-                >
-                  Done
-                </button>
+                >{tr("Done")}</button>
               </div>
             </div>
           )}
@@ -1420,7 +1403,7 @@ export default function App() {
       )}
 
       {/* Toast Notification */}
-      {toastMessage && <div className="toast visible" role="status" aria-live="polite">{toastMessage}</div>}
+      {toastMessage && <div className="toast visible" role="status" aria-live="polite">{ui(toastMessage)}</div>}
     </div>
   );
 }

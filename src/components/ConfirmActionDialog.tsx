@@ -1,3 +1,4 @@
+import {useUiLanguage as useLocale} from "../services/i18n";
 import React, { useEffect, useRef } from "react";
 export function ConfirmActionDialog({
   title,
@@ -14,6 +15,7 @@ export function ConfirmActionDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const {ui}=useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -33,14 +35,14 @@ export function ConfirmActionDialog({
         onCancel();
       }}
     >
-      <h2 id="confirm-action-title">{title}</h2>
+      <h2 id="confirm-action-title">{ui(title)}</h2>
       <p>{children}</p>
       <div className="studio-actions">
         <button className="studio-secondary" autoFocus onClick={onCancel}>
-          {cancelLabel}
+          {ui(cancelLabel)}
         </button>
         <button className="studio-primary" onClick={onConfirm}>
-          {confirmLabel}
+          {ui(confirmLabel)}
         </button>
       </div>
     </dialog>

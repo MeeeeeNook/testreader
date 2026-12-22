@@ -51,6 +51,6 @@ test('dictionary examples are short, sourced, and never replaced with passage co
  assert.equal(vocabularyExample({example:'Old unrelated paragraph.'}),'');assert.equal(vocabularyExample({example:'She read the book.',exampleSource:'dictionary'}),'She read the book.');
 });
 test('header has five destinations in the requested order and full-exam grading accepts optional identity',()=>{
- const header=readFileSync('src/components/PortalHeader.tsx','utf8');const labels=['Full tests</a>','Mini tests</a>','Build a test</a>','Test history</a>','Vocabulary</a>'];let at=-1;for(const label of labels){const next=header.indexOf(label);assert.ok(next>at,label);at=next;}
+ const header=readFileSync('src/components/PortalHeader.tsx','utf8');const labels=['href="/full-tests?skill=reading"','href="/practice?skill=reading"','href="/full-exam"','href="/history"','href="/vocabulary"'];let at=-1;for(const label of labels){const next=header.indexOf(label);assert.ok(next>at,label);at=next;}
  const server=readFileSync('server/app.ts','utf8');assert.match(server,/full-exam\/submit[\s\S]{0,100}optionalCaller/);
 });

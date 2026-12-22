@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import {KnownListeningFallback} from './KnownListeningFallback';
 import {knownListeningNotice,playableKnownListeningParts} from '../services/knownListeningAudio';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -15,12 +16,13 @@ export function ListeningAudio(props:ListeningAudioProps){
  return <ListeningAudioPlayer {...props}/>;
 }
 function AffectedListeningAudio({playback,...props}:ListeningAudioProps&{playback:ReturnType<typeof playableKnownListeningParts>}){
+ const {ui:tr}=useUiLocale();
  const anchor=useRef<HTMLSpanElement>(null);
  const [selected,setSelected]=useState(0);
  // Practice workspace owns question navigation; observe only its existing
  // accessibility state and only when this exact test has known bad audio.
  useLayoutEffect(()=>{
-  const tabs=anchor.current?.closest('.app.listening-workspace')?.querySelector('nav.reader-passage-tabs[aria-label="Test parts"]');
+  const tabs=anchor.current?.closest('.app.listening-workspace')?.querySelector('nav.reader-passage-tabs');
   if(!tabs)return;
   const sync=()=>{
    const index=Array.from(tabs.querySelectorAll(':scope > button[aria-pressed]')).findIndex(button=>button.getAttribute('aria-pressed')==='true');
@@ -35,11 +37,12 @@ function AffectedListeningAudio({playback,...props}:ListeningAudioProps&{playbac
  const missing=selectedPart&&!selectedPart.audio&&
   playback.warning.find(issue=>issue.position===(selectedPart.position||selected+1));
  return <><span ref={anchor} hidden/>{missing?<div className="studio-callout">
-  <p role="status">{knownListeningNotice([missing])} You can still review the questions.{playback.parts?.some(part=>Boolean(part.audio))?' Choose a different question tab to access its recording.':''}</p>
+  <p role="status">{knownListeningNotice([missing])}{tr(" You can still review the questions.")}{playback.parts?.some(part=>Boolean(part.audio))?tr(" Choose a different question tab to access its recording."):''}</p>
   <KnownListeningFallback blocked={[missing]}/>
  </div>:<ListeningAudioPlayer {...props}/>}</>;
 }
 function ListeningAudioPlayer({parts,src,exam,stopSignal=0,disabled=false,sources=emptySources,volume=.8,speedIndex,onSpeedChange,bufferedOnly=false}:ListeningAudioProps){
+ const {ui:tr}=useUiLocale();
  const playback=useMemo(()=>playableKnownListeningParts(parts),[parts]);
  const tracks=useMemo(()=>listeningTracks(playback.parts||[{id:'audio',title:'Recording',audio:src,passageHtml:'',questionHtml:'',slots:{},questions:[]}]),[playback.parts,src]);
  const audio=useRef<HTMLAudioElement>(null),resume=useRef(false),pendingSeek=useRef<number|null>(null),advancing=useRef(false),generation=useRef(0);
@@ -167,32 +170,32 @@ function ListeningAudioPlayer({parts,src,exam,stopSignal=0,disabled=false,source
   void play();
  };
  const blocked=playback.warning.length>0;
- const warning=blocked?<div className="studio-callout"><p role="status">{knownListeningNotice(playback.warning)} You can still review the questions{playback.parts?.length?' and play the other parts':''}.</p><KnownListeningFallback blocked={playback.warning}/></div>:null;
- if(!track?.src)return warning||<p role="alert">No recording is assigned to {track?.label||'this test'}. Please report this test.</p>;
- return <>{warning}<section className={`listening-player compact-audio${parts?' learner-listening-audio':''}`} aria-label="Listening audio player" onKeyDownCapture={keyboardSeek}>
+ const warning=blocked?<div className="studio-callout"><p role="status">{knownListeningNotice(playback.warning)}{tr(" You can still review the questions")}{playback.parts?.length?tr(" and play the other parts"):''}.</p><KnownListeningFallback blocked={playback.warning}/></div>:null;
+ if(!track?.src)return warning||<p role="alert">{tr("No recording is assigned to ")}{track?.label||tr("this test")}{tr(". Please report this test.")}</p>;
+ return <>{warning}<section className={`listening-player compact-audio${parts?' learner-listening-audio':''}`} aria-label={tr("Listening audio player")} onKeyDownCapture={keyboardSeek}>
   <audio ref={audio} crossOrigin="anonymous" src={source(track.src)} preload="auto" playsInline
    onLoadedMetadata={()=>{const el=audio.current;if(!el)return;if(Number.isFinite(el.duration))setDurations(d=>({...d,[track.src]:el.duration}));el.playbackRate=rate;applyVolume();loadedIndex.current=index;loadedSource.current=source(track.src);pendingIndex.current=null;const duration=Number.isFinite(el.duration)?el.duration:undefined;el.currentTime=listeningSeekTime(track,duration,pendingSeek.current??track.start);pendingSeek.current=null;setCurrent(el.currentTime)}}
    onCanPlay={()=>{if(resume.current&&!disabled){resume.current=false;void play()}}}
    onPlay={()=>{advancing.current=false;setPlaying(true);setStarted(true);setComplete(false)}} onPause={()=>setPlaying(false)}
    onTimeUpdate={()=>{const el=audio.current;if(!el||loadedIndex.current!==index||pendingIndex.current!==null)return;setCurrent(el.currentTime);if(track.end&&el.currentTime>=track.end&&!manualEnd.current){el.pause();next()}}}
    onEnded={next} onError={()=>{pause();setError('Recording unavailable. Check your connection, then retry.')}}/>
-  <button type="button" className="reader-icon audio-toggle" disabled={disabled||(exam&&started&&(playing||complete)&&!error)} aria-label={playing?'Pause recording':'Play recording'} title={exam&&started&&playing?'Test mode: continuous playback':playing?'Pause':'Play'} onClick={toggle}>{error?<RotateCcw size={18}/>:playing?<Pause size={18}/>:<Play size={18}/>}</button>
+  <button type="button" className="reader-icon audio-toggle" disabled={disabled||(exam&&started&&(playing||complete)&&!error)} aria-label={playing?tr("Pause recording"):tr("Play recording")} title={exam&&started&&playing?tr("Test mode: continuous playback"):playing?tr("Pause"):tr("Play")} onClick={toggle}>{error?<RotateCcw size={18}/>:playing?<Pause size={18}/>:<Play size={18}/>}</button>
   <span className="audio-part-label" title={track.name}>{track.label}</span>
   <span className="audio-time">{audioTime(position)} / {audioTime(total)}</span>
-  {parts&&!exam&&<div className="audio-seek-buttons" aria-label="Seek recording">
-   <button type="button" className="reader-icon" disabled={!canSeek} aria-label="Back 5 seconds" title="Back 5 seconds · Double-click for 15" onPointerDown={e=>{pointer.current=e.pointerType}} onClick={e=>buttonSeek(-1,e)} onDoubleClick={()=>doubleSeek(-1)}><ChevronLeft size={14} aria-hidden="true"/>5s</button>
-   <button type="button" className="reader-icon" disabled={!canSeek} aria-label="Forward 5 seconds" title="Forward 5 seconds · Double-click for 15" onPointerDown={e=>{pointer.current=e.pointerType}} onClick={e=>buttonSeek(1,e)} onDoubleClick={()=>doubleSeek(1)}>5s<ChevronRight size={14} aria-hidden="true"/></button>
+  {parts&&!exam&&<div className="audio-seek-buttons" aria-label={tr("Seek recording")}>
+   <button type="button" className="reader-icon" disabled={!canSeek} aria-label={tr("Back 5 seconds")} title={tr("Back 5 seconds · Double-click for 15")} onPointerDown={e=>{pointer.current=e.pointerType}} onClick={e=>buttonSeek(-1,e)} onDoubleClick={()=>doubleSeek(-1)}><ChevronLeft size={14} aria-hidden="true"/>5s</button>
+   <button type="button" className="reader-icon" disabled={!canSeek} aria-label={tr("Forward 5 seconds")} title={tr("Forward 5 seconds · Double-click for 15")} onPointerDown={e=>{pointer.current=e.pointerType}} onClick={e=>buttonSeek(1,e)} onDoubleClick={()=>doubleSeek(1)}>5s<ChevronRight size={14} aria-hidden="true"/></button>
   </div>}
-  <div className="audio-timeline"><input aria-label="Recording position" aria-valuetext={audioTime(position)+' of '+audioTime(total)} {...(parts?{'data-listening-position':''}:{})} type="range" min={0} max={total||1} step={.1} value={Math.min(position,total||1)} disabled={!canSeek} onChange={e=>seek(Number(e.target.value))}/>
+  <div className="audio-timeline"><input aria-label={tr("Recording position")} aria-valuetext={audioTime(position)+' of '+audioTime(total)} {...(parts?{'data-listening-position':''}:{})} type="range" min={0} max={total||1} step={.1} value={Math.min(position,total||1)} disabled={!canSeek} onChange={e=>seek(Number(e.target.value))}/>
    {whole&&lengths.length>1&&<div className="audio-verified-ticks" aria-hidden="true">{lengths.slice(0,-1).map((_,i)=><span key={i} style={{left:(lengths.slice(0,i+1).reduce((a,b)=>a+b,0)/total*100)+'%'}}/>)}</div>}
   </div>
-  <label className="audio-speed"><span>{rate.toFixed(2).replace(/0$/,'')}×</span><input aria-label="Playback speed" aria-valuetext={rate+' times'} type="range" min={0} max={playbackSpeeds.length-1} step={1} value={speedIndex??speed} disabled={exam||disabled} onInput={e=>changeSpeed(Number(e.currentTarget.value))} onChange={e=>changeSpeed(Number(e.target.value))}/></label>
-  {!!jumpParts.length&&<div className="audio-part-navigation" aria-label="Listening parts">
-   {jumpParts.map(p=><button type="button" key={p.id} aria-label={'Jump to '+p.label} aria-current={index===p.trackIndex?'step':undefined} disabled={exam||disabled||!p.available}
-    title={p.available?(whole?p.label+' · '+audioTime(lengths.slice(0,p.trackIndex).reduce((a,b)=>a+b,0)):p.label):'No verified recording start for this part'}
+  <label className="audio-speed"><span>{rate.toFixed(2).replace(/0$/,'')}×</span><input aria-label={tr("Playback speed")} aria-valuetext={rate+' times'} type="range" min={0} max={playbackSpeeds.length-1} step={1} value={speedIndex??speed} disabled={exam||disabled} onInput={e=>changeSpeed(Number(e.currentTarget.value))} onChange={e=>changeSpeed(Number(e.target.value))}/></label>
+  {!!jumpParts.length&&<div className="audio-part-navigation" aria-label={tr("Listening parts")}>
+   {jumpParts.map(p=><button type="button" key={p.id} aria-label={tr("Jump to ")+p.label} aria-current={index===p.trackIndex?'step':undefined} disabled={exam||disabled||!p.available}
+    title={p.available?(whole?p.label+' · '+audioTime(lengths.slice(0,p.trackIndex).reduce((a,b)=>a+b,0)):p.label):tr("No verified recording start for this part")}
     onClick={()=>{if(p.available)jump(p.trackIndex,tracks[p.trackIndex].start)}}>{p.label}</button>)}
-   {partTimingUnverified&&!exam&&<small>Parts without separate recordings or verified start times can’t be selected.</small>}
+   {partTimingUnverified&&!exam&&<small>{tr("Parts without separate recordings or verified start times can’t be selected.")}</small>}
   </div>}
-  {error&&<p className="audio-error" role="alert">{error}<button onClick={()=>{audio.current?.load();void play()}}>Retry</button></p>}
+  {error&&<p className="audio-error" role="alert">{error}<button onClick={()=>{audio.current?.load();void play()}}>{tr("Retry")}</button></p>}
  </section></>;
 }

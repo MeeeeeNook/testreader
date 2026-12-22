@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import {AdminCoverAssignmentPanel} from "./AdminCoverAssignmentPanel";
 import {ListeningRepairPanel} from "./ListeningRepairPanel";
 import {ReadingRepairPanel} from "./ReadingRepairPanel";
@@ -80,6 +81,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onToggleLearnerStatus,
   onNotify,
 }) => {
+ const {ui:tr}=useUiLocale();
   const folderInput = useRef<HTMLInputElement>(null);
   const tab=section==='folders'?'tests':section;
   const go=(path:string)=>onNavigate?.(path);
@@ -163,55 +165,55 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const clearFilters=()=>{setSearch('');setSkillFilter('');setStatusFilter('');setQualityFilter(false);setCollectionFilter('');};
   const exportCatalog=()=>downloadCsv('test-catalog.csv',[['Title','Skill','Status','Folder','Questions','Parts','Updated','Warnings'],...filteredTests.map(t=>[t.title,t.skill,t.status,folderLocation(t.folderId,folders),t.questions,t.passages,new Date(t.updatedAt).toISOString(),catalogIssues(t).join('; ')])]);
 
-  const renderTestList=()=> <section aria-label="Tests" className={"admin-library-index folder-tests-content "+(compact?"admin-density-compact":"")}>
-    {section==='folders'&&<h2 className="folder-tests-heading">Tests {collectionFilter==='unfiled'?'without a folder':collectionFilter?'in '+(folders.find(f=>f.id===collectionFilter)?.name||'this folder'):'at this level'}</h2>}
+  const renderTestList=()=> <section aria-label={tr("Tests")} className={"admin-library-index folder-tests-content "+(compact?"admin-density-compact":"")}>
+    {section==='folders'&&<h2 className="folder-tests-heading">{tr("Tests ")}{collectionFilter==='unfiled'?tr("without a folder"):collectionFilter?'in '+(folders.find(f=>f.id===collectionFilter)?.name||tr("this folder")):tr("at this level")}</h2>}
     {selectedIds.length===0 ? <div className="admin-index-controls">
-      {tab==='tests'&&<div className="admin-index-views" aria-label="Status filters">
+      {tab==='tests'&&<div className="admin-index-views" aria-label={tr("Status filters")}>
         {[['','All tests'],['published','Published'],['draft','Drafts']].map(([value,label])=>
           <button type="button" key={label} aria-pressed={statusFilter===value&&!qualityFilter} onClick={()=>{setStatusFilter(value);setQualityFilter(false)}}>{label}</button>)}
-        <button type="button" aria-pressed={qualityFilter} onClick={()=>{setQualityFilter(v=>!v);setStatusFilter('')}}>Needs review</button>
+        <button type="button" aria-pressed={qualityFilter} onClick={()=>{setQualityFilter(v=>!v);setStatusFilter('')}}>{tr("Needs review")}</button>
       </div>}
       <div className="admin-index-toolbar">
-        <label className="admin-index-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search tests" placeholder="Search tests…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+        <label className="admin-index-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label={tr("Search tests")} placeholder={tr("Search tests…")} value={search} onChange={e=>setSearch(e.target.value)}/></label>
         <div className="admin-index-filters">
-          <Select searchable={false} aria-label="Skill" value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="">All skills</option><option value="reading">Reading</option><option value="listening">Listening</option></Select>
-          {section!=='folders'?<Select aria-label="Folder" value={collectionFilter} onChange={e=>setCollectionFilter(e.target.value)}><option value="">All folders</option><option value="unfiled">Unfiled</option>{folderOptions(folders).map(f=><option key={f.id} value={f.id}>{f.path}</option>)}</Select>:<label className="admin-index-recursive"><input type="checkbox" checked={recursive} onChange={e=>setRecursive(e.target.checked)}/>Include subfolders</label>}
-          <Select searchable={false} aria-label="Sort tests" value={sort} onChange={e=>setSort(e.target.value)}>{sortOptions.map(([id,label])=><option key={id} value={id}>{label}</option>)}</Select>
+          <Select searchable={false} aria-label={tr("Skill")} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="">{tr("All skills")}</option><option value="reading">{tr("Reading")}</option><option value="listening">{tr("Listening")}</option></Select>
+          {section!=='folders'?<Select aria-label={tr("Folder")} value={collectionFilter} onChange={e=>setCollectionFilter(e.target.value)}><option value="">{tr("All folders")}</option><option value="unfiled">{tr("Unfiled")}</option>{folderOptions(folders).map(f=><option key={f.id} value={f.id}>{f.path}</option>)}</Select>:<label className="admin-index-recursive"><input type="checkbox" checked={recursive} onChange={e=>setRecursive(e.target.checked)}/>{tr("Include subfolders")}</label>}
+          <Select searchable={false} aria-label={tr("Sort tests")} value={sort} onChange={e=>setSort(e.target.value)}>{sortOptions.map(([id,label])=><option key={id} value={id}>{label}</option>)}</Select>
           <details className="admin-index-options" onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}>
-            <summary title="View and export options" aria-label="View and export options"><SlidersHorizontal size={16} aria-hidden="true"/></summary>
+            <summary title={tr("View and export options")} aria-label={tr("View and export options")}><SlidersHorizontal size={16} aria-hidden="true"/></summary>
             <div onClick={e=>{if((e.target as HTMLElement).closest('button'))e.currentTarget.parentElement?.removeAttribute('open');}}>
-              <button type="button" onClick={()=>setCompact(v=>!v)}>{compact?'Show passage titles':'Hide passage titles'}</button>
-              <button type="button" disabled={!filteredTests.length} onClick={exportCatalog}>Export filtered CSV</button>
-              <button type="button" onClick={onExportBank}>Export entire bank (JSON)</button>
-              <button type="button" onClick={onViewStudents}>View student attempts</button>
+              <button type="button" onClick={()=>setCompact(v=>!v)}>{compact?tr("Show passage titles"):tr("Hide passage titles")}</button>
+              <button type="button" disabled={!filteredTests.length} onClick={exportCatalog}>{tr("Export filtered CSV")}</button>
+              <button type="button" onClick={onExportBank}>{tr("Export entire bank (JSON)")}</button>
+              <button type="button" onClick={onViewStudents}>{tr("View student attempts")}</button>
             </div>
           </details>
         </div>
       </div>
-      <div className="admin-index-count"><span role="status">{filteredTests.length} {filteredTests.length===1?'test':'tests'}</span>{filterActive&&<button type="button" className="studio-quiet" onClick={clearFilters}>Reset filters</button>}</div>
-    </div> : <div className="admin-index-bulk" aria-label="Bulk actions">
+      <div className="admin-index-count"><span role="status">{filteredTests.length} {filteredTests.length===1?tr("test"):tr("tests")}</span>{filterActive&&<button type="button" className="studio-quiet" onClick={clearFilters}>{tr("Reset filters")}</button>}</div>
+    </div> : <div className="admin-index-bulk" aria-label={tr("Bulk actions")}>
       <div className="admin-index-selection">
-        <strong role="status">{allSelected?'All '+selectedIds.length+' results selected':selectedIds.length+' selected'}</strong>
-        {!allSelected&&<button type="button" className="studio-quiet" disabled={busy} onClick={()=>setSelected(filteredTests.map(t=>t.id))}>Select all {filteredTests.length} results</button>}
-        <button type="button" className="studio-quiet" disabled={busy} onClick={()=>setSelected([])}>Clear selection</button>
+        <strong role="status">{allSelected?tr("All ")+selectedIds.length+tr(" results selected"):selectedIds.length+tr(" selected")}</strong>
+        {!allSelected&&<button type="button" className="studio-quiet" disabled={busy} onClick={()=>setSelected(filteredTests.map(t=>t.id))}>{tr("Select all ")}{filteredTests.length}{tr(" results")}</button>}
+        <button type="button" className="studio-quiet" disabled={busy} onClick={()=>setSelected([])}>{tr("Clear selection")}</button>
       </div>
       <div className="admin-index-bulk-actions">
         {tab!=='trash'&&<>
-          <FolderPicker folders={folders} value={collection} onChange={setCollection} label="Destination folder"/>
-          <button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onSetCollection(selectedIds,collection))}>Move to folder</button>
-          <button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onSetStatus(selectedIds,'published'))}>Publish</button>
-          <button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onSetStatus(selectedIds,'draft'))}>Make draft</button>
+          <FolderPicker folders={folders} value={collection} onChange={setCollection} label={tr("Destination folder")}/>
+          <button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onSetCollection(selectedIds,collection))}>{tr("Move to folder")}</button>
+          <button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onSetStatus(selectedIds,'published'))}>{tr("Publish")}</button>
+          <button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onSetStatus(selectedIds,'draft'))}>{tr("Make draft")}</button>
         </>}
-        {tab==='trash'&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(async()=>{for(const id of selectedIds)await onRestoreTest(id)})}>Restore selected</button>}
-        {onExportSelected&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onExportSelected(selectedIds))}>Export selected</button>}
-        {tab==='trash'?<button type="button" className="studio-quiet studio-danger" disabled={busy||!onPermanentDelete} onClick={()=>setPurgeIds(selectedIds)}>Delete permanently</button>:<button type="button" className="studio-quiet studio-danger" disabled={busy} onClick={()=>setDeleteIds(selectedIds)}>Move to Trash</button>}
+        {tab==='trash'&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(async()=>{for(const id of selectedIds)await onRestoreTest(id)})}>{tr("Restore selected")}</button>}
+        {onExportSelected&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(()=>onExportSelected(selectedIds))}>{tr("Export selected")}</button>}
+        {tab==='trash'?<button type="button" className="studio-quiet studio-danger" disabled={busy||!onPermanentDelete} onClick={()=>setPurgeIds(selectedIds)}>{tr("Delete permanently")}</button>:<button type="button" className="studio-quiet studio-danger" disabled={busy} onClick={()=>setDeleteIds(selectedIds)}>{tr("Move to Trash")}</button>}
       </div>
     </div>}
           {filteredTests.length === 0 ? (
             <div className="studio-empty">
               {tab === "archive"
-                ? "No archived tests."
-                : filterActive?'No tests match the current filters.':'No tests in this view.'}
+                ? tr("No archived tests.")
+                : filterActive?tr("No tests match the current filters."):tr("No tests in this view.")}
             </div>
           ) : (
             <div className="studio-table-wrap">
@@ -219,15 +221,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <thead>
                   <tr>
                     <th>
-                      <input type="checkbox" aria-label="Select all filtered tests (all pages)" title="Select all filtered tests (all pages)"
+                      <input type="checkbox" aria-label={tr("Select all filtered tests (all pages)")} title={tr("Select all filtered tests (all pages)")}
                         ref={input=>{if(input)input.indeterminate=selectedIds.length>0&&!allSelected;}}
                         checked={allSelected} onChange={e=>setSelected(e.target.checked?filteredTests.map(t=>t.id):[])}/>
                     </th>
-                    <th scope="col">Test</th>
-                    <th scope="col" className="admin-index-secondary-col">Skill</th>
-                    <th scope="col" className="admin-index-secondary-col">Content</th>
-                    <th scope="col">Status</th>
-                    <th scope="col" className="admin-index-actions-col"><span className="admin-index-sr">Actions</span></th>
+                    <th scope="col">{tr("Test")}</th>
+                    <th scope="col" className="admin-index-secondary-col">{tr("Skill")}</th>
+                    <th scope="col" className="admin-index-secondary-col">{tr("Content")}</th>
+                    <th scope="col">{tr("Status")}</th>
+                    <th scope="col" className="admin-index-actions-col"><span className="admin-index-sr">{tr("Actions")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -251,11 +253,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         {t.deletedAt?<strong>{t.title}</strong>:<a className="admin-test-link" href={'/admin/tests/'+encodeURIComponent(t.id)} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();onEditTest(t.id)}}}>{t.title}</a>}
                         {t.passageTitles?.length ? <ul className="admin-passage-list">{t.passageTitles.map((title,i)=><li key={i}>{title}</li>)}</ul>:null}
                         {catalogIssues(t).map(issue=><span className="admin-quality-tag" key={issue}>{issue}</span>)}
-                        <div className="admin-index-row-meta">{folderLocation(t.folderId,folders)||"Unfiled"}<span className="admin-index-mobile-meta"> · {t.skill==='reading'?'Reading':'Listening'} · {t.questions} Q</span></div>
+                        <div className="admin-index-row-meta">{folderLocation(t.folderId,folders)||tr("Unfiled")}<span className="admin-index-mobile-meta"> · {t.skill==='reading'?tr("Reading"):tr("Listening")} · {t.questions} Q</span></div>
                       </td>
                       <td className="admin-index-secondary-col admin-index-skill">{t.skill}</td>
                       <td className="admin-index-secondary-col">
-                        {t.passages} {t.passages===1?'part':'parts'} · {t.questions} Q
+                        {t.passages} {t.passages===1?tr("part"):tr("parts")} · {t.questions} Q
                       </td>
                       <td>
                         <span
@@ -266,22 +268,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </span>
                       </td>
                       <td className="admin-index-actions-col">
-                        {selectedIds.length===0&&<details className="admin-file-menu admin-index-row-menu" name="admin-test-row-actions" onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}><summary aria-label={'Actions for '+t.title} title={'Actions for '+t.title}><Ellipsis size={18} aria-hidden="true"/></summary><div onClick={e=>{if((e.target as HTMLElement).closest('button'))e.currentTarget.parentElement?.removeAttribute('open');}}>
+                        {selectedIds.length===0&&<details className="admin-file-menu admin-index-row-menu" name="admin-test-row-actions" onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}><summary aria-label={tr("Actions for ")+t.title} title={tr("Actions for ")+t.title}><Ellipsis size={18} aria-hidden="true"/></summary><div onClick={e=>{if((e.target as HTMLElement).closest('button'))e.currentTarget.parentElement?.removeAttribute('open');}}>
                           <button
                             className="studio-quiet"
                             disabled={Boolean(t.deletedAt) || busy}
                             onClick={() => onEditTest(t.id)}
-                          >
-                            Edit
-                          </button>
-                          {onRenameTest&&!t.deletedAt&&<button className="studio-quiet" disabled={busy} onClick={()=>{setRenameTest(t);setNewTitle(t.title);}}>Rename</button>}
-                          {onDuplicateTest&&!t.deletedAt&&<button className="studio-quiet" disabled={busy} onClick={()=>void run(()=>onDuplicateTest(t.id))}>Duplicate draft</button>}
+                          >{tr("Edit")}</button>
+                          {onRenameTest&&!t.deletedAt&&<button className="studio-quiet" disabled={busy} onClick={()=>{setRenameTest(t);setNewTitle(t.title);}}>{tr("Rename")}</button>}
+                          {onDuplicateTest&&!t.deletedAt&&<button className="studio-quiet" disabled={busy} onClick={()=>void run(()=>onDuplicateTest(t.id))}>{tr("Duplicate draft")}</button>}
                           <button
                             className="studio-quiet"
                             onClick={() => onExportTest(t.id)}
-                          >
-                            Export
-                          </button>
+                          >{tr("Export")}</button>
                           <button
                             className="studio-quiet studio-danger"
                             disabled={busy}
@@ -292,8 +290,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             }}
                           >
                             {tab === "trash"
-                              ? "Restore deleted test"
-                              : "Delete"}
+                              ? tr("Restore deleted test")
+                              : tr("Delete")}
                           </button>
                           <button
                             className="studio-quiet"
@@ -301,7 +299,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             hidden={tab === "trash"}
                             onClick={() => void run(async () => { await onArchiveToggle(t.id); })}
                           >
-                            {t.status === "archived" ? "Restore as draft" : "Archive"}
+                            {t.status === "archived" ? tr("Restore as draft") : tr("Archive")}
                           </button>
                         </div></details>}
                       </td>
@@ -314,13 +312,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   return (
     <div className="admin-page" style={{ paddingBottom: "40px" }}>
-      {renameTest && <dialog open className="studio-modal admin-rename-dialog" aria-label="Rename test"><form onSubmit={e=>{e.preventDefault();if(!newTitle.trim()||!onRenameTest)return;const id=renameTest.id;void run(async()=>{await onRenameTest(id,newTitle.trim());setRenameTest(null);});}}><h2>Rename test</h2><input aria-label="New test title" value={newTitle} onChange={e=>setNewTitle(e.target.value)} required maxLength={250}/><div className="studio-actions"><button type="button" className="studio-secondary" onClick={()=>setRenameTest(null)}>Cancel</button><button className="studio-primary" disabled={busy}>Save title</button></div></form></dialog>}
-      {purgeIds.length>0&&<ConfirmActionDialog title="Permanently delete tests?" confirmLabel="Delete permanently" onCancel={()=>setPurgeIds([])} onConfirm={()=>{const ids=purgeIds;setPurgeIds([]);void run(async()=>{await onPermanentDelete?.(ids);setSelected([])})}}>{purgeIds.length} tests, their answer keys and unused audio/images will be deleted permanently. Files shared with other tests are kept. This cannot be undone.</ConfirmActionDialog>}
-      {tab==='trash'&&<section className="trash-actions studio-panel"><div><h2>Free up storage</h2><p>Permanently remove deleted tests and media no other test uses.</p></div><button className="studio-secondary studio-danger" disabled={busy||!trashedTests.length||!onPermanentDelete} onClick={()=>setPurgeIds(trashedTests.map(t=>t.id))}>Empty Trash ({trashedTests.length})</button></section>}
+      {renameTest && <dialog open className="studio-modal admin-rename-dialog" aria-label={tr("Rename test")}><form onSubmit={e=>{e.preventDefault();if(!newTitle.trim()||!onRenameTest)return;const id=renameTest.id;void run(async()=>{await onRenameTest(id,newTitle.trim());setRenameTest(null);});}}><h2>{tr("Rename test")}</h2><input aria-label={tr("New test title")} value={newTitle} onChange={e=>setNewTitle(e.target.value)} required maxLength={250}/><div className="studio-actions"><button type="button" className="studio-secondary" onClick={()=>setRenameTest(null)}>{tr("Cancel")}</button><button className="studio-primary" disabled={busy}>{tr("Save title")}</button></div></form></dialog>}
+      {purgeIds.length>0&&<ConfirmActionDialog title={tr("Permanently delete tests?")} confirmLabel={tr("Delete permanently")} onCancel={()=>setPurgeIds([])} onConfirm={()=>{const ids=purgeIds;setPurgeIds([]);void run(async()=>{await onPermanentDelete?.(ids);setSelected([])})}}>{purgeIds.length}{tr(" tests, their answer keys and unused audio/images will be deleted permanently. Files shared with other tests are kept. This cannot be undone.")}</ConfirmActionDialog>}
+      {tab==='trash'&&<section className="trash-actions studio-panel"><div><h2>{tr("Free up storage")}</h2><p>{tr("Permanently remove deleted tests and media no other test uses.")}</p></div><button className="studio-secondary studio-danger" disabled={busy||!trashedTests.length||!onPermanentDelete} onClick={()=>setPurgeIds(trashedTests.map(t=>t.id))}>{tr("Empty Trash (")}{trashedTests.length})</button></section>}
       {deleteIds.length > 0 && (
         <ConfirmActionDialog
-          title="Move tests to Trash?"
-          confirmLabel="Move to Trash"
+          title={tr("Move tests to Trash?")}
+          confirmLabel={tr("Move to Trash")}
           onCancel={() => setDeleteIds([])}
           onConfirm={() => {
             const ids = deleteIds;
@@ -330,13 +328,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
             });
           }}
         >
-          {deleteIds.length} test(s) will be removed from the library. You can
-          restore them from Trash.
-        </ConfirmActionDialog>
+          {deleteIds.length}{tr(" test(s) will be removed from the library. You can restore them from Trash.")}</ConfirmActionDialog>
       )}
       <div className={"studio-page-head "+(showTools?"admin-index-page-head":"")}>
         <div>
-          <h1 className="studio-heading">{{overview:"Overview",tests:"Test library",folders:"Folders",upload:"Upload & Import",reports:"Content reports",users:"Students",archive:"Archive",trash:"Trash"}[section]||"Admin Studio"}</h1>
+          <h1 className="studio-heading">{{overview:"Overview",tests:"Test library",folders:"Folders",upload:"Upload & Import",reports:"Content reports",users:"Students",archive:"Archive",trash:"Trash"}[section]||tr("Admin Studio")}</h1>
           <p className="studio-lead">
             {{overview:"Your library, content and learner progress in one place.",tests:"",folders:"Choose a source or book on the left. Rename or move any folder using its row actions. Reading and Listening live together.",upload:"Choose files or drag them here to preview. Nothing is imported until you confirm.",reports:"Review and resolve content issues reported by learners.",users:"Manage learner accounts and review their attempts.",archive:"Archived tests are hidden from learners. Restore as a draft to review before publishing again.",trash:"Restore tests or permanently delete them to free storage."}[section]}
           </p>
@@ -344,16 +340,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
         {(section==='overview'||section==='tests'||section==='upload')&&<div className="studio-actions">
           {section!=='upload'&&<button className="studio-primary" onClick={onNewTest}>
-            <Plus size={16}/> New test
-          </button>}
-          {section==='tests'&&<button className="studio-secondary" onClick={()=>go('/admin/upload')}><Upload size={16}/> Import</button>}
+            <Plus size={16}/>{tr(" New test")}</button>}
+          {section==='tests'&&<button className="studio-secondary" onClick={()=>go('/admin/upload')}><Upload size={16}/>{tr(" Import")}</button>}
           {section!=='tests'&&<><button className="studio-secondary" onClick={()=>onOpenUpload('reading')}>
-            <Upload size={16}/> Upload Reading
-          </button><button className="studio-secondary" onClick={()=>onOpenUpload('listening')}><Upload size={16}/> Upload Listening</button></>}
+            <Upload size={16}/>{tr(" Upload Reading")}</button><button className="studio-secondary" onClick={()=>onOpenUpload('listening')}><Upload size={16}/>{tr(" Upload Listening")}</button></>}
         </div>}
       </div>
 
-      {section === "upload" && <><MediaStorageStatus/><div className="collection-view-tabs" aria-label="Upload skill">{(['reading','listening'] as const).map(skill=><button key={skill} aria-pressed={uploadSkill===skill} className={uploadSkill===skill?'active':''} onClick={()=>setUploadSkill(skill)}>Upload {skill==='reading'?'Reading':'Listening'}</button>)}</div><section
+      {section === "upload" && <><MediaStorageStatus/><div className="collection-view-tabs" aria-label={tr("Upload skill")}>{(['reading','listening'] as const).map(skill=><button key={skill} aria-pressed={uploadSkill===skill} className={uploadSkill===skill?'active':''} onClick={()=>setUploadSkill(skill)}>{tr("Upload ")}{skill==='reading'?tr("Reading"):tr("Listening")}</button>)}</div><section
         className="admin-dropzone"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -361,16 +355,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
           void onUploadFiles(Array.from(e.dataTransfer.files),uploadSkill);
         }}
       >
-        <strong>Drop {uploadSkill==='reading'?'Reading':'Listening'} ZIP, HTML, or JSON tests here</strong>
+        <strong>{tr("Drop ")}{uploadSkill==='reading'?tr("Reading"):tr("Listening")}{tr(" ZIP, HTML, or JSON tests here")}</strong>
         <p>
-          {uploadSkill==='listening'?'Include the audio files inside the ZIP. Review recordings and transcripts before importing.':'Include the passages, questions and diagrams. Review the test before importing.'}
+          {uploadSkill==='listening'?tr("Include the audio files inside the ZIP. Review recordings and transcripts before importing."):tr("Include the passages, questions and diagrams. Review the test before importing.")}
         </p>
         <button
           className="studio-secondary"
           onClick={() => folderInput.current?.click()}
-        >
-          Upload {uploadSkill==='reading'?'Reading':'Listening'} folder
-        </button>
+        >{tr("Upload ")}{uploadSkill==='reading'?tr("Reading"):tr("Listening")}{tr(" folder")}</button>
         <input
           ref={(e) => {
             folderInput.current = e;
@@ -385,8 +377,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
           }}
         />
       </section></>}
-      {section === "overview" && <><AdminDashboard tests={tests} learners={learners} reports={reports} onNavigate={go} onReview={()=>go('/admin/tests?quality=review')}/><details className="admin-storage-details"><summary>Storage & usage</summary><StorageOverview tests={tests}/></details></>}
-      {section === "upload" && <section className="studio-panel"><h2>Before you import</h2><ol><li>Choose ZIP, HTML, JSON files or a folder.</li><li>Review tests, passages, questions and warnings.</li><li>Select tests, adjust names, destination and status.</li><li>Confirm to upload images and save tests.</li></ol><p>Tests import as drafts by default. Select Published in the preview only when they are ready for learners.</p></section>}
+      {section === "overview" && <><AdminDashboard tests={tests} learners={learners} reports={reports} onNavigate={go} onReview={()=>go('/admin/tests?quality=review')}/><details className="admin-storage-details"><summary>{tr("Storage & usage")}</summary><StorageOverview tests={tests}/></details></>}
+      {section === "upload" && <section className="studio-panel"><h2>{tr("Before you import")}</h2><ol><li>{tr("Choose ZIP, HTML, JSON files or a folder.")}</li><li>{tr("Review tests, passages, questions and warnings.")}</li><li>{tr("Select tests, adjust names, destination and status.")}</li><li>{tr("Confirm to upload images and save tests.")}</li></ol><p>{tr("Tests import as drafts by default. Select Published in the preview only when they are ready for learners.")}</p></section>}
       {/* Test Bank & Archive Tab */}
       {(tab === "tests" || tab === "archive" || tab === "trash") && (
         <div className={"studio-panel "+(section!=='folders'?'admin-index-panel':'')}>
@@ -402,23 +394,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {tab === "reports" && (
         <div className="studio-panel">
           <div className="studio-heading-line" style={{ marginBottom: "16px" }}>
-            <h3 style={{ margin: 0 }}>Student Content Reports</h3>
+            <h3 style={{ margin: 0 }}>{tr("Student Content Reports")}</h3>
             <Select
               className="studio-select"
               value={reportFilter}
               onChange={(e) => setReportFilter(e.target.value as any)}
             >
-              <option value="all">All Reports</option>
-              <option value="open">Open Issues Only</option>
-              <option value="resolved">Resolved</option>
+              <option value="all">{tr("All Reports")}</option>
+              <option value="open">{tr("Open Issues Only")}</option>
+              <option value="resolved">{tr("Resolved")}</option>
             </Select>
           </div>
 
-          <div className="admin-filters"><label>Search reports<input value={reportSearch} onChange={e=>setReportSearch(e.target.value)} placeholder="Test title, message or category"/></label><label>Category<select value={reportCategory} onChange={e=>setReportCategory(e.target.value)}><option value="">All categories</option>{[...new Set(reports.map(r=>r.category))].sort().map(v=><option key={v}>{v}</option>)}</select></label><span role="status">{filteredReports.length} reports</span><button className="studio-secondary" disabled={!filteredReports.length} onClick={()=>downloadCsv('content-reports.csv',[['Test','Question','Category','Message','Status','Created'],...filteredReports.map(r=>[r.testTitle,r.question,r.category,r.message,r.status,new Date(r.createdAt).toISOString()])])}>Export CSV</button></div>
+          <div className="admin-filters"><label>{tr("Search reports")}<input value={reportSearch} onChange={e=>setReportSearch(e.target.value)} placeholder={tr("Test title, message or category")}/></label><label>{tr("Category")}<select value={reportCategory} onChange={e=>setReportCategory(e.target.value)}><option value="">{tr("All categories")}</option>{[...new Set(reports.map(r=>r.category))].sort().map(v=><option key={v}>{v}</option>)}</select></label><span role="status">{filteredReports.length}{tr(" reports")}</span><button className="studio-secondary" disabled={!filteredReports.length} onClick={()=>downloadCsv('content-reports.csv',[['Test','Question','Category','Message','Status','Created'],...filteredReports.map(r=>[r.testTitle,r.question,r.category,r.message,r.status,new Date(r.createdAt).toISOString()])])}>{tr("Export CSV")}</button></div>
           {filteredReports.length === 0 ? (
-            <div className="studio-empty">
-              No content reports matching filter.
-            </div>
+            <div className="studio-empty">{tr("No content reports matching filter.")}</div>
           ) : (
             <div style={{ display: "grid", gap: "14px" }}>
               {filteredReports.map((report) => (
@@ -437,13 +427,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       {report.status}
                     </span>
                     <span className="studio-small">
-                      {new Date(report.createdAt).toLocaleString()} · Category:{" "}
+                      {new Date(report.createdAt).toLocaleString()}{tr(" · Category:")}{" "}
                       {report.category}
                     </span>
                   </div>
 
                   <h4 style={{ margin: "8px 0 4px", fontSize: "15px" }}>
-                    {report.testTitle} — Question {report.question || "General"}
+                    {report.testTitle}{tr(" — Question ")}{report.question || tr("General")}
                   </h4>
 
                   <p
@@ -456,15 +446,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     "{report.message}"
                   </p>
 
-                  <button className="studio-secondary" disabled={!tests.some(t=>t.id===report.testId&&!t.deletedAt)} onClick={()=>onEditTest(report.testId)}>Open test editor</button>
+                  <button className="studio-secondary" disabled={!tests.some(t=>t.id===report.testId&&!t.deletedAt)} onClick={()=>onEditTest(report.testId)}>{tr("Open test editor")}</button>
                   <button
                     className="studio-quiet"
                     disabled={busy}
                     onClick={() => void run(()=>onToggleReportStatus(report))}
                   >
                     {report.status === "resolved"
-                      ? "Reopen Issue"
-                      : "Mark as Resolved"}
+                      ? tr("Reopen Issue")
+                      : tr("Mark as Resolved")}
                   </button>
                 </article>
               ))}
@@ -477,31 +467,23 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {tab === "users" && (
         <div className="studio-panel">
           <div className="studio-heading-line">
-            <h3 style={{ margin: 0 }}>Learner Accounts & Suspension</h3>
-            <button className="studio-primary" onClick={onViewStudents}>
-              View attempts and scores →
-            </button>
+            <h3 style={{ margin: 0 }}>{tr("Learner Accounts & Suspension")}</h3>
+            <button className="studio-primary" onClick={onViewStudents}>{tr("View attempts and scores →")}</button>
           </div>
-          <p className="studio-small" style={{ margin: "6px 0 16px" }}>
-            Manage registered student accounts. Real suspension is enforced via
-            Firestore security rules and backend server gates to prevent
-            unauthorized access.
-          </p>
+          <p className="studio-small" style={{ margin: "6px 0 16px" }}>{tr("Manage registered student accounts. Real suspension is enforced via Firestore security rules and backend server gates to prevent unauthorized access.")}</p>
 
           {learners.length === 0 ? (
-            <div className="studio-empty">
-              No registered learner profiles found yet.
-            </div>
+            <div className="studio-empty">{tr("No registered learner profiles found yet.")}</div>
           ) : (
             <div className="studio-table-wrap">
               <PaginatedTable className="studio-table">
                 <thead>
                   <tr>
-                    <th>Learner Name</th>
+                    <th>{tr("Learner Name")}</th>
                     <th>Email</th>
-                    <th>Target Band</th><th>Created</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                    <th>{tr("Target Band")}</th><th>{tr("Created")}</th>
+                    <th>{tr("Status")}</th>
+                    <th>{tr("Action")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -513,7 +495,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <span className="studio-small">{learner.id}</span>
                       </td>
                       <td>{learner.email}</td>
-                      <td>{learner.target}</td><td>{learner.createdAt?new Date(learner.createdAt).toLocaleString():"Not recorded"}</td>
+                      <td>{learner.target}</td><td>{learner.createdAt?new Date(learner.createdAt).toLocaleString():tr("Not recorded")}</td>
                       <td>
                         <span
                           className={`studio-tag ${
@@ -526,7 +508,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </span>
                       </td>
                       <td>
-                        <button className="studio-quiet" onClick={()=>go("/admin/students/"+encodeURIComponent(learner.id))}>Manage account</button>
+                        <button className="studio-quiet" onClick={()=>go("/admin/students/"+encodeURIComponent(learner.id))}>{tr("Manage account")}</button>
                         {learner.id !== adminUid ? (
                           <button
                             className={`studio-quiet ${
@@ -547,11 +529,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             }}
                           >
                             {learner.status === "suspended"
-                              ? "Activate Account"
-                              : "Suspend Account"}
+                              ? tr("Activate Account")
+                              : tr("Suspend Account")}
                           </button>
                         ) : (
-                          <span className="studio-small">Current Admin</span>
+                          <span className="studio-small">{tr("Current Admin")}</span>
                         )}
                       </td>
                     </tr>

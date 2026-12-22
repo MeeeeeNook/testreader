@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import React, {useMemo, useState} from 'react';
 import {BookOpen, Check, Headphones, Search} from 'lucide-react';
 import type {TestMeta} from '../types';
@@ -37,6 +38,7 @@ export function groupFullTests(tests: TestMeta[]): PickSeries[] {
 interface Props {tests: TestMeta[]; listening: string; reading: string; onChange: (pick: {listening: string; reading: string}) => void}
 
 export function TeacherTestPicker({tests, listening, reading, onChange}: Props) {
+ const {ui:tr}=useUiLocale();
   const groups = useMemo(() => groupFullTests(tests), [tests]);
   const [query, setQuery] = useState('');
   const chosenSeries = groups.find(g => g.rows.some(r => r.listening?.id === listening || r.reading?.id === reading))?.name;
@@ -51,10 +53,10 @@ export function TeacherTestPicker({tests, listening, reading, onChange}: Props) 
   const find = (id: string) => tests.find(t => t.id === id);
   const pickRow = (row: PickRow) => onChange({listening: row.listening?.id || listening, reading: row.reading?.id || reading});
 
-  if (!groups.length) return <p>No complete Listening or Reading tests are published yet.</p>;
+  if (!groups.length) return <p>{tr("No complete Listening or Reading tests are published yet.")}</p>;
   return <div className="teacher-pick">
-    <label className="teacher-pick-search"><Search size={18} aria-hidden/><input type="search" aria-label="Search tests" placeholder="Search, e.g. Cambridge 18 Test 2" value={query} onChange={e => setQuery(e.target.value)}/></label>
-    {!words.length && <div className="teacher-pick-series" aria-label="Book or series">{groups.map(g =>
+    <label className="teacher-pick-search"><Search size={18} aria-hidden/><input type="search" aria-label={tr("Search tests")} placeholder={tr("Search, e.g. Cambridge 18 Test 2")} value={query} onChange={e => setQuery(e.target.value)}/></label>
+    {!words.length && <div className="teacher-pick-series" aria-label={tr("Book or series")}>{groups.map(g =>
       <button type="button" key={g.name} aria-pressed={g.name === series} onClick={() => setSeries(g.name)}>{g.name}</button>)}</div>}
     {rows.length ? <ul className="teacher-pick-rows">{rows.map(row => {
       const both = !!row.listening && !!row.reading;
@@ -62,17 +64,17 @@ export function TeacherTestPicker({tests, listening, reading, onChange}: Props) 
       return <li key={row.key} className={whole ? 'chosen' : ''}>
         <button type="button" className="teacher-pick-row" aria-pressed={whole} onClick={() => pickRow(row)}>
           <span>{whole ? <Check size={18}/> : null}<strong>{words.length ? row.series + ' · ' + row.label : row.label}</strong></span>
-          <small>{both ? 'Listening + Reading' : row.listening ? 'Listening only' : 'Reading only'}</small>
+          <small>{both ? tr("Listening + Reading") : row.listening ? tr("Listening only") : tr("Reading only")}</small>
         </button>
         <div className="teacher-pick-skills">
-          <button type="button" disabled={!row.listening} aria-pressed={!!row.listening && row.listening.id === listening} aria-label={'Listening · ' + row.series + ' ' + row.label} onClick={() => onChange({listening: row.listening!.id, reading})}><Headphones size={16}/>Listening</button>
-          <button type="button" disabled={!row.reading} aria-pressed={!!row.reading && row.reading.id === reading} aria-label={'Reading · ' + row.series + ' ' + row.label} onClick={() => onChange({listening, reading: row.reading!.id})}><BookOpen size={16}/>Reading</button>
+          <button type="button" disabled={!row.listening} aria-pressed={!!row.listening && row.listening.id === listening} aria-label={tr("Listening · ") + row.series + ' ' + row.label} onClick={() => onChange({listening: row.listening!.id, reading})}><Headphones size={16}/>{tr("Listening")}</button>
+          <button type="button" disabled={!row.reading} aria-pressed={!!row.reading && row.reading.id === reading} aria-label={tr("Reading · ") + row.series + ' ' + row.label} onClick={() => onChange({listening, reading: row.reading!.id})}><BookOpen size={16}/>{tr("Reading")}</button>
         </div>
       </li>;
-    })}</ul> : <p className="teacher-pick-empty">No tests match “{query}”.</p>}
+    })}</ul> : <p className="teacher-pick-empty">{tr("No tests match “")}{query}”.</p>}
     <dl className="teacher-pick-chosen">
-      <div><dt><Headphones size={16}/> Listening</dt><dd>{find(listening)?.title || 'Not chosen yet'}</dd></div>
-      <div><dt><BookOpen size={16}/> Reading</dt><dd>{find(reading)?.title || 'Not chosen yet'}</dd></div>
+      <div><dt><Headphones size={16}/>{tr(" Listening")}</dt><dd>{find(listening)?.title || tr("Not chosen yet")}</dd></div>
+      <div><dt><BookOpen size={16}/>{tr(" Reading")}</dt><dd>{find(reading)?.title || tr("Not chosen yet")}</dd></div>
     </dl>
   </div>;
 }

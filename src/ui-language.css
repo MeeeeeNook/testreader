@@ -1,0 +1,23 @@
+.ui-language-switch{display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;min-width:48px;height:36px;padding:0 8px;border:1px solid #d5dbe3;border-radius:7px;background:#fff;color:#34445a;font-family:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer;flex:none}
+.ui-language-switch span:first-child{color:#0b5796;font-weight:750}
+.ui-language-switch span:last-child{font-weight:500;color:#64748b}
+.ui-language-divider{color:#b1bac7}
+.ui-language-switch:focus-visible{outline:2px solid #246ba3;outline-offset:2px}
+.ui-language-switch.compact{height:34px;min-width:44px;padding:0 5px}
+@media(max-width:650px){.ui-language-switch{height:36px;min-width:44px;padding:0 4px;font-size:11px}.reader-actions .ui-language-switch{height:44px;min-width:44px}}
+
+.portal-mobile-language{display:none}
+@media(max-width:800px){
+ .student-surface .portal-header .account-tools>.ui-language-switch{display:none}
+ .student-surface .portal-header .portal-mobile-language{display:flex;grid-column:1/-1;padding:4px 8px;justify-content:flex-start}
+ .student-surface .portal-header .portal-mobile-language>.ui-language-switch{height:44px;min-width:64px}
+ .student-surface .portal-header .sign-in-button{font-size:12px!important;padding:9px!important;min-height:44px}
+ html[lang="vi"] .reader-secondary-tools .share-button-compact::after{content:"Chia sẻ"}
+}
+@media(max-width:360px){
+ .student-surface .portal-header{padding-inline:12px;gap:6px}
+ .student-surface .portal-header .portal-brand{font-size:16px;gap:4px;white-space:nowrap;margin:0}
+ .student-surface .portal-header .portal-brand>span:first-child{width:24px;height:28px}
+ .student-surface .portal-header .sign-in-button{padding-inline:8px!important;font-size:11px!important;gap:4px}
+ .student-surface .portal-header .portal-menu-button{margin:0}
+}

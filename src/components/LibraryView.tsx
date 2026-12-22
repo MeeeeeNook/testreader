@@ -1,3 +1,4 @@
+import {useUiLanguage as useUiLocale} from "../services/i18n";
 import {ShareButton} from './ShareButton';
 import {testIntroductionPath} from '../services/testUrls.js';
 import {TestCover} from "./TestCover";
@@ -36,6 +37,7 @@ export const LibraryView: React.FC<Props> = ({
   onNavigateToMock,
   onNavigateToAdmin,
 }) => {
+ const {ui:tr}=useUiLocale();
   const [skill, setSkill] = useState<"reading" | "listening">("reading");
   const [search, setSearch] = useState(""),
     [source, setSource] = useState(""),
@@ -90,23 +92,17 @@ export const LibraryView: React.FC<Props> = ({
   return (
     <div className="library-page">
       <div className="welcome-row">
-        <span>YOUR NEXT CHAPTER</span>
-        <span>
-          Take it one passage at a time <Sparkles size={15} />
+        <span>{tr("YOUR NEXT CHAPTER")}</span>
+        <span>{tr("Take it one passage at a time ")}<Sparkles size={15} />
         </span>
       </div>
       <section className="library-hero">
         <div className="hero-copy">
-          <span className="pill">A space to grow your IELTS skills</span>
-          <h1>
-            A little practice.
-            <br />
-            <em>A big difference.</em>
+          <span className="pill">{tr("A space to grow your IELTS skills")}</span>
+          <h1>{tr("A little practice.")}<br />
+            <em>{tr("A big difference.")}</em>
           </h1>
-          <p>
-            Find your focus, challenge yourself, and build the confidence to
-            reach your next band.
-          </p>
+          <p>{tr("Find your focus, challenge yourself, and build the confidence to reach your next band.")}</p>
           <button
             className="studio-primary"
             onClick={() =>
@@ -114,30 +110,19 @@ export const LibraryView: React.FC<Props> = ({
                 .getElementById("test-catalog")
                 ?.scrollIntoView({ behavior: "smooth" })
             }
-          >
-            Find your next test <ArrowRight size={17} />
+          >{tr("Find your next test ")}<ArrowRight size={17} />
           </button>
-          <small>No account needed. Your progress starts here.</small>
+          <small>{tr("No account needed. Your progress starts here.")}</small>
         </div>
         <div className="hero-art" aria-hidden="true">
           <span className="art-spark">✦</span>
-          <div className="book book-back">
-            WORDS
-            <br />
-            OPEN
-            <br />
-            WORLDS.
-          </div>
+          <div className="book book-back">{tr("WORDS")}<br />{tr("OPEN")}<br />{tr("WORLDS.")}</div>
           <div className="book book-front">
             <BookOpen size={42} />
-            <span>
-              A fresh
-              <br />
-              perspective.
-            </span>
+            <span>{tr("A fresh")}<br />{tr("perspective.")}</span>
             <small>READING STUDIO / IELTS</small>
           </div>
-          <span className="art-note">one page closer ↗</span>
+          <span className="art-note">{tr("one page closer ↗")}</span>
         </div>
       </section>
       <div className="library-metrics">
@@ -147,7 +132,7 @@ export const LibraryView: React.FC<Props> = ({
           </span>
           <p>
             <strong>{published.length}</strong>
-            <span>tests to explore</span>
+            <span>{tr("tests to explore")}</span>
           </p>
         </div>
         <div>
@@ -156,7 +141,7 @@ export const LibraryView: React.FC<Props> = ({
           </span>
           <p>
             <strong>{attempts.length}</strong>
-            <span>sessions completed</span>
+            <span>{tr("sessions completed")}</span>
           </p>
         </div>
         <div>
@@ -167,21 +152,20 @@ export const LibraryView: React.FC<Props> = ({
             <strong>
               {bands.length ? Math.max(...bands).toFixed(1) : "—"}
             </strong>
-            <span>best estimated band</span>
+            <span>{tr("best estimated band")}</span>
           </p>
         </div>
       </div>
       <section id="test-catalog" className="test-catalog">
         <div className="section-heading">
           <div>
-            <span className="studio-eyebrow">THE PRACTICE SHELF</span>
-            <h2>Find your next challenge.</h2>
+            <span className="studio-eyebrow">{tr("THE PRACTICE SHELF")}</span>
+            <h2>{tr("Find your next challenge.")}</h2>
           </div>
-          <button className="text-link" onClick={onNavigateToMock}>
-            Build a mock test <ArrowUpRight size={17} />
+          <button className="text-link" onClick={onNavigateToMock}>{tr("Build a mock test ")}<ArrowUpRight size={17} />
           </button>
         </div>
-        <div className="skill-switch" aria-label="Test skill">
+        <div className="skill-switch" aria-label={tr("Test skill")}>
           {(["reading", "listening"] as const).map((value) => (
             <button
               key={value}
@@ -198,7 +182,7 @@ export const LibraryView: React.FC<Props> = ({
               ) : (
                 <Headphones size={17} />
               )}{" "}
-              {value === "reading" ? "Reading" : "Listening"}
+              {value === "reading" ? tr("Reading") : tr("Listening")}
             </button>
           ))}
         </div>
@@ -207,8 +191,8 @@ export const LibraryView: React.FC<Props> = ({
           <label className="catalog-search">
             <Search size={18} />
             <input
-              aria-label="Search tests"
-              placeholder="Search by title or collection…"
+              aria-label={tr("Search tests")}
+              placeholder={tr("Search by title or collection…")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -217,30 +201,30 @@ export const LibraryView: React.FC<Props> = ({
             />
           </label>
           <Select
-            aria-label="Collection"
+            aria-label={tr("Collection")}
             value={source}
             onChange={(e) => {
               setSource(e.target.value);
               setPage(0);
             }}
           >
-            <option value="">All collections</option>
+            <option value="">{tr("All collections")}</option>
             {sources.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </Select>
           <Select
-            aria-label="Sort tests"
+            aria-label={tr("Sort tests")}
             value={sort}
             onChange={(e) => setSort(e.target.value)}
           >
             {sortOptions.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
-            <option value="attempted">Recently attempted</option>
+            <option value="attempted">{tr("Recently attempted")}</option>
           </Select>
         </div>
         <div className="catalog-tools">
-          <Select aria-label="Attempt status" value={completion} onChange={e => {setCompletion(e.target.value);setPage(0);}}><option value="all">All attempt statuses</option><option value="done">Attempted</option><option value="new">Not attempted</option></Select>
-          <label><input type="checkbox" checked={recursive} onChange={e => {setRecursive(e.target.checked);setPage(0);}} /> Include subfolders</label>
+          <Select aria-label={tr("Attempt status")} value={completion} onChange={e => {setCompletion(e.target.value);setPage(0);}}><option value="all">{tr("All attempt statuses")}</option><option value="done">{tr("Attempted")}</option><option value="new">{tr("Not attempted")}</option></Select>
+          <label><input type="checkbox" checked={recursive} onChange={e => {setRecursive(e.target.checked);setPage(0);}} />{tr(" Include subfolders")}</label>
         </div>
         <div className="catalog-scopes">
           {[
@@ -261,7 +245,7 @@ export const LibraryView: React.FC<Props> = ({
               {label}
             </button>
           ))}
-          <span>{filtered.length} tests</span>
+          <span>{filtered.length}{tr(" tests")}</span>
         </div>
         <div className="test-card-grid">
           {filtered.slice(current * 12, current * 12 + 12).map((test, i) => (
@@ -270,7 +254,7 @@ export const LibraryView: React.FC<Props> = ({
                 <span className="card-art-lines" />
                 <TestCover id={test.id} title={test.title} image={test.coverImage} skill={test.skill}/><div className="thumbnail-share"><ShareButton compact path={testIntroductionPath(test)} title={test.title}/></div>
                 <span className="card-art-label">
-                  {test.passages > 1 ? "THE FULL PICTURE" : "A CLOSER LOOK"}
+                  {test.passages > 1 ? tr("THE FULL PICTURE") : tr("A CLOSER LOOK")}
                 </span>
                 <button
                   className={`favorite-button ${profile.favorites.includes(test.id) ? "saved" : ""}`}
@@ -290,7 +274,7 @@ export const LibraryView: React.FC<Props> = ({
               </div>
               <div className="reading-card-body">
                 <span className="collection-label">
-                  {test.source || "IELTS collection"}
+                  {test.source || tr("IELTS collection")}
                 </span>
                 <h3>
                   <a
@@ -304,23 +288,22 @@ export const LibraryView: React.FC<Props> = ({
                 <div className="card-details">
                   <span>
                     {test.passages}{" "}
-                    {test.passages === 1 ? "passage" : "passages"}
+                    {test.passages === 1 ? tr("passage") : tr("passages")}
                   </span>
-                  <span>{test.questions} questions</span>
-                  <span>{test.duration} min</span>
+                  <span>{test.questions}{tr(" questions")}</span>
+                  <span>{test.duration}{tr(" min")}</span>
                 </div>
                 <div className="card-bottom">
                   <span>
                     {attempts.some((a) => a.testId === test.id)
-                      ? "Practised before"
-                      : "A fresh start"}
+                      ? tr("Practised before")
+                      : tr("A fresh start")}
                   </span>
                   <a
                     href={`/tests/${encodeURIComponent(test.id)}`}
                     onClick={(e) => openLink(e, test.id)}
                     aria-label={`Start ${test.title}`}
-                  >
-                    Start test <ArrowUpRight size={16} />
+                  >{tr("Start test ")}<ArrowUpRight size={16} />
                   </a>
                 </div>
               </div>
@@ -332,18 +315,16 @@ export const LibraryView: React.FC<Props> = ({
             <BookOpen size={32} />
             <h3>
               {published.length
-                ? "No tests match your search."
-                : "Your next chapter is on its way."}
+                ? tr("No tests match your search.")
+                : tr("Your next chapter is on its way.")}
             </h3>
             <p>
               {published.length
-                ? "Try another title, collection, or filter."
-                : "Published tests will appear here as the library grows."}
+                ? tr("Try another title, collection, or filter.")
+                : tr("Published tests will appear here as the library grows.")}
             </p>
             {isAdmin && (
-              <button className="studio-primary" onClick={onNavigateToAdmin}>
-                Manage library
-              </button>
+              <button className="studio-primary" onClick={onNavigateToAdmin}>{tr("Manage library")}</button>
             )}
           </div>
         )}
@@ -353,19 +334,14 @@ export const LibraryView: React.FC<Props> = ({
               className="studio-secondary"
               disabled={current === 0}
               onClick={() => setPage(current - 1)}
-            >
-              Previous
-            </button>
-            <span>
-              Page {current + 1} of {pages}
+            >{tr("Previous")}</button>
+            <span>{tr("Page ")}{current + 1}{tr(" of ")}{pages}
             </span>
             <button
               className="studio-secondary"
               disabled={current + 1 === pages}
               onClick={() => setPage(current + 1)}
-            >
-              Next
-            </button>
+            >{tr("Next")}</button>
           </div>
         )}
       </section>
