@@ -2,6 +2,8 @@
 import {structuralMapHash as sha} from './listeningStructuralMaps';
 import {intrinsicListeningLabelPins} from './listeningIntrinsicLabelPins';
 import {questionFamily} from './portal';
+import {exactLayoutNextTargets,planExactLayoutNext} from './listeningExactLayoutNext';
+import {exactLayoutNextDigest} from './listeningExactLayoutNextPin';
 import {moveQ3Test12TranscriptSentence} from './q3Test12TranscriptMove';
 export const skydivePacketLimit=150_000;
 const digest='4848d262422c37d370d862ec749c10cfd946b48139f4f56ebf55a1c2a2cb9dab';
@@ -47,20 +49,22 @@ type PartSpec={
  changes:string[]; questionHtml?:string; slotOptions?:Record<string,{label:string;value:string}[]>;
  transcript?:{beforeSha:string;after:string;audioWindow?:{start:number;end:number}}; keyEdit?:{number:number;before:string;after:string};
  matching?:MatchingConversion;
+ layoutNext?:{transcriptSha:string;audioWindow:[number,number]};
 };
 export type SkydiveTestSpec={testId:string;revision:number;parts:PartSpec[]};
 export async function loadSkydivePacket(raw:string){
  if(new TextEncoder().encode(raw).length>skydivePacketLimit)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest,q3Test6=hash===q3Test6MatchingDigest,vol1T458=hash===vol1T458LayoutDigest;
- if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript&&!q3Test6&&!vol1T458)
+ const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest,q3Test6=hash===q3Test6MatchingDigest,vol1T458=hash===vol1T458LayoutDigest,layoutNext=hash===exactLayoutNextDigest;
+ if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript&&!q3Test6&&!vol1T458&&!layoutNext)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const targets=vol1T458?vol1T458LayoutTargets:q3Test6?q3Test6MatchingTargets:verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
+ const targets=layoutNext?exactLayoutNextTargets:vol1T458?vol1T458LayoutTargets:q3Test6?q3Test6MatchingTargets:verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
  const packet=JSON.parse(raw) as {version:string;tests:SkydiveTestSpec[]};
- if(packet.version!==(vol1T458?'listening-vol1-t4t5t8-exact-layout-v1':q3Test6?'listening-q3-test6-matching-v1':verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
+ if(packet.version!==(layoutNext?'listening-exact-layout-next-v1':vol1T458?'listening-vol1-t4t5t8-exact-layout-v1':q3Test6?'listening-q3-test6-matching-v1':verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
    new Set(packet.tests.map(t=>t.testId)).size!==packet.tests.length||packet.tests.some(t=>
     !Object.hasOwn(targets,t.testId)||JSON.stringify(t.parts.map(p=>p.sectionId))!==JSON.stringify(targets[t.testId])||
     !Number.isSafeInteger(t.revision)||t.revision<=0||
+    (layoutNext?t.parts.some(p=>!p.layoutNext||p.questionHtml!==undefined||p.slotOptions||p.transcript||p.keyEdit||p.matching):t.parts.some(p=>p.layoutNext!==undefined))||
     (matching&&t.parts.some(p=>typeof p.questionHtml!=='string'||p.transcript||p.keyEdit||p.slotOptions))||
     ((vol7||q3Test6)?t.parts.some(p=>!p.matching||p.transcript||p.keyEdit||p.slotOptions||(q3Test6&&typeof p.questionHtml!=='string')):t.parts.some(p=>p.matching))||
     (vol1T458&&t.parts.some(p=>p.transcript||p.keyEdit||p.matching||
@@ -148,6 +152,12 @@ export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<
  if(keyData?.testId!==spec.testId||!keyData.keys)throw Error('The exact private key document does not match.');
  const sections:Record<string,Record<string,unknown>>={},privateWrites:Record<string,unknown>={};
  let sectionSummaries:any[]|undefined;
+ const layoutNext=spec.parts.some(p=>p.layoutNext!==undefined);
+ if(layoutNext&&(!Object.hasOwn(exactLayoutNextTargets,spec.testId)||
+  JSON.stringify(spec.parts.map(p=>p.sectionId))!==JSON.stringify(exactLayoutNextTargets[spec.testId])||
+  spec.parts.some(p=>!p.layoutNext||p.questionHtml!==undefined||p.slotOptions||p.transcript||p.keyEdit||p.matching||
+   Object.keys(p.layoutNext).sort().join(',')!=='audioWindow,transcriptSha')))
+  throw Error('Exact reviewed layout repair requires every target part with no other edits.');
  if(spec.testId===q3Test6MatchingId&&spec.parts.some(p=>p.matching)){
   if(spec.parts.length!==2||spec.parts.map(p=>p.sectionId).join(',')!=='p0,p2'||
     spec.parts.some(p=>!p.matching||p.transcript||p.slotOptions||p.keyEdit))
@@ -177,6 +187,17 @@ export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<
    return [String(number),[key.answer,key.missing===true]];
   }));
   if(await sha(canonical(checks))!==p.keysSha)throw Error('Private answers changed in '+p.sectionId+'.');
+  if(layoutNext){
+   const evidence=p.layoutNext!,window=evidence.audioWindow,transcript=keyData.transcripts?.[p.sectionId];
+   if(!Array.isArray(window)||window.length!==2||window.some(x=>!Number.isFinite(x)||x<0)||
+      (window[1]!==0&&window[1]<=window[0])||(part.audioStart??0)!==window[0]||(part.audioEnd??0)!==window[1]||
+      typeof transcript!=='string'||!transcript.trim()||await sha(transcript)!==evidence.transcriptSha)
+    throw Error('Exact reviewed layout repair recording window or transcript changed.');
+   const plan=planExactLayoutNext(spec.testId,p.sectionId,part,keyData);
+   sections[p.sectionId]=plan.publicWrites;
+   Object.assign(privateWrites,plan.privateWrites);
+   continue;
+  }
   const writes:Record<string,unknown>={};
   if(spec.testId===vol1T5CurrencyId&&p.questionHtml!==undefined){
    if(spec.parts.length!==1||p.sectionId!=='p0'||p.slotOptions||p.transcript||p.matching||p.keyEdit||
