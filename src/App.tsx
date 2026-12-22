@@ -1154,7 +1154,7 @@ export default function App() {
             {["progress", "vocabulary"].includes(route) && !user && <LoginNotice vi={false} text={false ? "Đăng nhập để lưu từ vựng, điểm và lịch sử làm bài. Mọi đề đều miễn phí, không cần đăng nhập để luyện tập." : "Sign in to save vocabulary, scores and history. All tests are free and open to guests."} />}
 
             {route === 'teacher-tests'&&authReady&&<TeacherTestsView canTeach={isTeacher||userRole==='admin'} checking={!roleChecked&&userRole!=='admin'} signedIn={!!user} tests={visibleCatalog} location={location} onNavigate={navigate} onNotify={notify}/>}
-            {route === 'full-exam'&&<FullExamView canManageTeacherExams={isTeacher||userRole==='admin'} key={profile.id+':'+location} tests={visibleCatalog} profile={profile} location={location} onNavigate={navigate} onNotify={notify} onSaveVocabulary={handleSaveWord} onHistorySaved={()=>setAttempts(readAttempts(localStorage,profile.id))}/>}
+            {route === 'full-exam'&&<FullExamView catalogLoaded={catalogLoaded} canManageTeacherExams={isTeacher||userRole==='admin'} key={profile.id+':'+location} tests={visibleCatalog} profile={profile} location={location} onNavigate={navigate} onNotify={notify} onSaveVocabulary={handleSaveWord} onHistorySaved={()=>setAttempts(readAttempts(localStorage,profile.id))}/>}
             {route === "mock" && (
               <MockBuilderView
                 tests={visibleCatalog}
