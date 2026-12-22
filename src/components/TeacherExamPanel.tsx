@@ -29,7 +29,7 @@ const optionText:Record<keyof ExamOptions,[string,string]>={
   dictionary:['Dictionary','Students can tap a word to see its meaning.'],
   translation:['Translation','Students can translate a selected sentence.'],
   tabs:['Count tab leaves','You see how many times each student left the test tab.'],
-  fullscreen:['Full screen','Students are asked to stay in full screen, and you see each exit.'],
+  fullscreen:['Require full screen','The test stays blurred until a student turns on full screen, and you see each exit. iPhones can\'t use full screen, so they aren\'t blocked.'],
 };
 const api=<T,>(action:string, body:unknown={})=>requestJson<T>('/api/teacher-exam/'+action, body, ()=>auth.currentUser);
 const plainClick=(e:React.MouseEvent)=>e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey;

@@ -41,7 +41,7 @@ test('a shared assignment supports guest entry, retry, reload and another studen
     assert.equal(fullscreenCalls,0);
     input().value='  Minh  ';await submit();
     assert.equal(fullscreenCalls,1);
-    assert.match(document.body.textContent!,/Continue without full screen/);
+    assert.match(document.body.textContent!,/Your browser blocked full screen/);
     assert.equal(calls.filter(c=>c.path.endsWith('/join')).length,0);
     await submit();
     assert.match(document.body.textContent!,/Retry entry/);

@@ -6,6 +6,8 @@ import {teacherTestsLink} from './TeacherTestsView';
 import {TeacherExamEntry,type TeacherExamStart} from './TeacherExamEntry';
 import {useTeacherExamProgress} from '../services/useTeacherExamProgress';
 import {FullExamSession} from './FullExamSession';
+import {FullscreenGate} from './FullscreenGate';
+import {exitFullscreen} from '../services/fullscreen';
 import {ArrowRight,Headphones,BookOpen,Link as LinkIcon,Clock,CheckCircle2,GraduationCap} from 'lucide-react';
 import type {EditableTest,TestMeta,UserProfile,VocabularyItem,AttemptRecord} from '../types';
 import {firestoreAdapter} from '../services/firestoreAdapter';
@@ -54,9 +56,7 @@ function FullExamRunner({tests,profile,location,onNavigate,onNotify,onSaveVocabu
   }catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
  };
  useEffect(()=>{
-  if(assignment?.options.fullscreen&&draft?.stage==='results'&&document.fullscreenElement){
-   void document.exitFullscreen().catch(()=>{});
-  }
+  if(assignment?.options.fullscreen&&draft?.stage==='results')exitFullscreen();
  },[assignment,draft?.stage]);
  const startAssigned=()=>{
   if(!assignment)return;
@@ -91,10 +91,8 @@ function FullExamRunner({tests,profile,location,onNavigate,onNotify,onSaveVocabu
  const bank=[...new Map([...tests,...linkedTests].map(test=>[test.id,test])).values()];
  const listeningTests=bank.filter(t=>isFullExamTest(t,'listening')),readingTests=bank.filter(t=>isFullExamTest(t,'reading'));
 
- if(active&&draft&&definitions&&draft.stage!=='results')return <FullExamSession>{assignment&&progress.warning&&<div className="teacher-exam-warning studio-callout" role="alert">
+ if(active&&draft&&definitions&&draft.stage!=='results')return <FullExamSession><FullscreenGate required={Boolean(assignment?.options.fullscreen)}/>{assignment&&progress.warning&&<div className="teacher-exam-warning studio-callout" role="alert">
    <span>{progress.warning}</span>
-   {assignment.options.fullscreen&&!document.fullscreenElement&&document.documentElement.requestFullscreen&&
-    <button className="quiet-button" onClick={()=>void document.documentElement.requestFullscreen().catch(()=>{})}>Return to full screen</button>}
    <button className="quiet-button" onClick={progress.dismissWarning}>Dismiss</button>
  </div>}<div className="full-exam-stagebar"><span className={draft.stage==='listening'?'active':'complete'}>1 · Listening · 40 min</span><ArrowRight size={16}/><span className={draft.stage==='reading'?'active':''}>2 · Reading · 60 min</span>{assignment?<span className={'teacher-stage-note'+(progress.offline?' offline':'')} role={progress.offline?'status':undefined}>{progress.offline?'No connection. Your answers are saved here and will reach your teacher when you are back online.':assignment.name+' · Your teacher sees your progress'}</span>:<span>Scores after both tests</span>}</div>{draft.stage==='reading'&&!running?<section className="full-exam-transition studio-panel"><CheckCircle2 size={35}/><h1>Listening complete.</h1><p>Your answers are saved. Next: {definitions.reading.title}. You have 60 minutes for Reading.</p><button className="studio-primary" onClick={()=>setRunning(true)}>Start Reading <ArrowRight size={17}/></button></section>:<TestWorkspace key={draft.id+draft.stage} test={definitions[draft.stage]} sessionId={'full_'+draft.id+'_'+draft.stage} profile={profile} mode="exam" initialDurationMinutes={draft.stage==='listening'?40:60} onSessionActive={setRunning} onHistorySaved={onHistorySaved} onReturnToLibrary={()=>{if(assignment&&!window.confirm("Leave this test? You can resume from the same tab."))return;setActive(false);setRunning(false);if(assignment)onLeaveAssignment()}} onSaveVocabulary={onSaveVocabulary} onNotify={onNotify} teacherOptions={assignment?.options} onAnswered={assignment?progress.onAnswered:undefined} onStageComplete={complete} stageLabel={draft.stage==='listening'?'Finish Listening and continue to Reading?':'Submit Listening and Reading?'}/>}</FullExamSession>;
  if(active&&draft?.stage==='results'&&draft.results&&definitions)return <section className="full-exam-results"><span className="portal-eyebrow">FULL TEST COMPLETE</span><h1>Two skills. One finished challenge.</h1><p>{assignment?'Your answers have been sent to your teacher.'+(owner==='guest'?'':' They are also saved to your history.'):owner==='guest'?'Your results are available here. Sign in to save future test results to your history.':'Your Listening and Reading results are saved to your history.'}</p><div className="full-exam-result-grid">{(['listening','reading'] as const).map(skill=>{const result=draft.results[skill];return <article className="studio-panel" key={skill}><h2>{skill==='listening'?'Listening':'Reading'}</h2><strong className="full-exam-band">{result.band==null?'—':result.band.toFixed(1)}</strong><p>{result.result.correct} / {result.result.total} correct · estimated band</p><button className="studio-secondary" onClick={()=>setReview(review===skill?null:skill)}>Review {skill}</button></article>})}</div><p>These are practice estimates for two skills, not an overall four-skill IELTS band.</p>{review&&<FullExamReview key={review} test={definitions[review]} answers={(review==='listening'?draft.listeningAnswers:draft.readingAnswers)!.responses} assessment={draft.results[review]}/>}<div className="studio-actions">{!assignment&&<button className="studio-secondary" onClick={()=>{setActive(false);setReview(null)}}>Create another full test</button>}{(!assignment||owner!=='guest')&&<button className="studio-primary" onClick={()=>onNavigate('/history')}>View history</button>}</div></section>;

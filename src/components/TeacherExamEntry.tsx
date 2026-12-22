@@ -1,3 +1,4 @@
+import {canFullscreen,enterFullscreen,isFullscreen} from '../services/fullscreen';
 import React,{useEffect,useRef,useState} from 'react';
 import {BookOpen, Headphones, Languages, BookA, EyeOff, Maximize, Check, X} from 'lucide-react';
 import {requestJson} from '../services/apiRequest';
@@ -42,11 +43,11 @@ function EntryForm({exam,onStart}:EntryProps) {
     setBusy(true);
     setError('');
     try {
-      if(assignment.options.fullscreen&&!skipFullscreen&&!document.fullscreenElement) {
-        try {await document.documentElement.requestFullscreen();}
+      if(assignment.options.fullscreen&&!skipFullscreen&&canFullscreen()&&!isFullscreen()) {
+        try {await enterFullscreen();}
         catch {
           setSkipFullscreen(true);
-          setError('Full screen is unavailable in this browser. You can still start your test.');
+          setError('Your browser blocked full screen. You can start now, and the test will ask you to turn on full screen.');
           return;
         }
       }
@@ -66,7 +67,7 @@ function EntryForm({exam,onStart}:EntryProps) {
     {on:o.dictionary,icon:<BookA size={18}/>,text:o.dictionary?'Dictionary is on: tap a word to see its meaning.':'Dictionary is off for this test.'},
     {on:o.translation,icon:<Languages size={18}/>,text:o.translation?'Translation is on.':'Translation is off for this test.'},
     ...(o.tabs?[{on:false,icon:<EyeOff size={18}/>,text:'Your teacher sees each time you leave this tab. Stay on this page until you submit.'}]:[]),
-    ...(o.fullscreen?[{on:false,icon:<Maximize size={18}/>,text:'The test opens in full screen. Your teacher sees each time you leave it.'}]:[]),
+    ...(o.fullscreen?[{on:false,icon:<Maximize size={18}/>,text:canFullscreen()?'Full screen is required. The test is blurred until you are in full screen, and your teacher sees each time you leave it.':'Your teacher asks for full screen, but this browser can\'t use it. You can still take the test here.'}]:[]),
   ]:[];
   return <section className="studio-panel full-exam-entry teacher-entry">
     <span className="portal-eyebrow">{assignment?.label?'Test from your teacher · '+assignment.label:'Test from your teacher'}</span>
@@ -83,7 +84,7 @@ function EntryForm({exam,onStart}:EntryProps) {
       </ul>
       {participant?<p className="teacher-entry-name">Student: <strong>{participant.name}</strong></p>:<label>Your name <input ref={nameField} name="studentName" autoComplete="name" maxLength={100} required pattern=".*\S.*" autoFocus placeholder="Full name, so your teacher knows it's you"/></label>}
       <div className="studio-actions">
-        <button type="submit" className="studio-primary" disabled={busy}>{busy?'Preparing…':skipFullscreen?'Continue without full screen':participant?'Continue test':'Start test'}</button>
+        <button type="submit" className="studio-primary" disabled={busy}>{busy?'Preparing…':participant?'Continue test':'Start test'}</button>
         {participant&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>{sessionStorage.removeItem(keyFor(exam));setParticipant(null);setError('');setSkipFullscreen(false);}}>Start as a different student</button>}
       </div>
       <p className="teacher-entry-tip">Use headphones. The audio loads fully before the Listening timer starts.</p>
