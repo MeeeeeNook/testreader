@@ -1,10 +1,11 @@
+import {moveQ3Test12TranscriptSentence,q3Test12TranscriptMove} from './q3Test12TranscriptMove';
 import {doc,FieldPath,getDocFromServer,runTransaction,type DocumentReference,type DocumentSnapshot} from 'firebase/firestore';
 import {auth,db} from '../firebase';
 import {roleForIdentity} from './access';
 import {firestoreAdapter} from './firestoreAdapter';
 import {requestJson} from './apiRequest';
 import {readingPatchHtmlPolicy,type ReadingPatchCheck} from './readingPatchClient';
-import {draftQuestionWordingHtml,draftTranscriptAppendHtml,groupListeningRepairs,listeningOptionSnapshot,parseListeningRepair,planListeningRepairs,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
+import {draftQuestionWordingHtml,draftTranscriptAppendHtml,groupListeningRepairs,listeningOptionSnapshot,parseListeningRepair,planListeningRepairs,q3RecordingSnapshot,type ListeningBatch,type ListeningMeta,type ListeningEdit} from './listeningRepair';
 type Reader=(ref:DocumentReference)=>Promise<DocumentSnapshot>;
 function owner(uid?:string) {
  const user=auth.currentUser;
@@ -24,7 +25,9 @@ async function readPlan(testId:string,edits:ListeningEdit[],read:Reader){
   if(!p.exists())throw Error('Listening part '+id+' is missing.');
   return [id,p.data()] as const;
  })));
- const plan=planListeningRepairs(edits,meta,parts as Parameters<typeof planListeningRepairs>[2],k.data(),readingPatchHtmlPolicy.isTextOnly);
+ const keys=k.data();
+ if(edits.some(e=>e.field==='q3Test12TranscriptMove')&&keys.testId!==testId)throw Error('The exact Test 12 key document has changed.');
+ const plan=planListeningRepairs(edits,meta,parts as Parameters<typeof planListeningRepairs>[2],keys,readingPatchHtmlPolicy.isTextOnly);
  return {meta,metaRef,keyRef,refs,plan};
 }
 export async function reviewListeningRepair(batch:ListeningBatch,checkedIds?:string[]):Promise<ReadingPatchCheck[]> {
@@ -133,4 +136,24 @@ export async function draftListeningOptionLabel(input:{testId:string;sectionId:s
  }]}));
  planListeningRepairs(batch.edits,meta as ListeningMeta,new Map([[sectionId,part as Parameters<typeof planListeningRepairs>[2] extends Map<string,infer T>?T:never]]),keys,readingPatchHtmlPolicy.isTextOnly);
  return batch;
+}
+
+export async function draftQ3Test12ListeningTranscriptMove(){
+ const uid=owner(),{testId,to,from}=q3Test12TranscriptMove;
+ const test=doc(db,'tests',testId);
+ const [m,k,a,b]=await Promise.all([getDocFromServer(test),getDocFromServer(doc(db,'test_keys',testId)),
+  getDocFromServer(doc(test,'sections',to)),getDocFromServer(doc(test,'sections',from))]);
+ owner(uid);
+ const meta=m.data(),keys=k.data(),part2=a.data(),part3=b.data();
+ const before2=keys?.transcripts?.[to],before3=keys?.transcripts?.[from];
+ if(meta?.id!==testId||meta.skill!=='listening'||meta.status!=='published'||meta.deletedAt!=null||keys?.testId!==testId
+  ||part2?.id!==to||part2.testId!==testId||part3?.id!==from||part3.testId!==testId
+  ||typeof before2!=='string'||typeof before3!=='string')throw Error('The exact published Q3 Test 12 and both private transcripts are required.');
+ const moved=moveQ3Test12TranscriptSentence(before2,before3);
+ const evidence='The sentence is spoken in Part 2 around 07:30–07:47 after the line about daubing. Part 3 starts with Emma and Nick.';
+ const common={testId,baselineUpdatedAt:meta.updatedAt,field:'q3Test12TranscriptMove',evidence};
+ return parseListeningRepair(JSON.stringify({format:'ielts-listening-review',version:1,edits:[
+  {...common,sectionId:to,before:before2,after:moved.part2,audioSnapshot:q3RecordingSnapshot(part2)},
+  {...common,sectionId:from,before:before3,after:moved.part3,audioSnapshot:q3RecordingSnapshot(part3)},
+ ]}));
 }

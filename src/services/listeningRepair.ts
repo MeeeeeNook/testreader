@@ -1,4 +1,5 @@
-export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml'|'transcriptAppend'|'optionLabel'|'slotLabel';option?:{slotId:string;key:string;snapshot:string;group?:[number,string][]};recording?:{sha256:string;startSeconds:number;endSeconds:number};questionNumber?:number;before:string;after:string;evidence:string};
+import {moveQ3Test12TranscriptSentence,q3Test12TranscriptMove} from './q3Test12TranscriptMove';
+export type ListeningEdit={testId:string;sectionId:string;baselineUpdatedAt:number;field:'answer'|'questionHtml'|'passageHtml'|'transcriptAppend'|'q3Test12TranscriptMove'|'optionLabel'|'slotLabel';option?:{slotId:string;key:string;snapshot:string;group?:[number,string][]};recording?:{sha256:string;startSeconds:number;endSeconds:number};audioSnapshot?:[string,number,number];questionNumber?:number;before:string;after:string;evidence:string};
 export type ListeningBatch={edits:ListeningEdit[]};
 export const listeningRepairMax=512_000;
 const chars=(v:unknown,n:number):v is string=>typeof v==='string'&&v.length<=n;
@@ -10,7 +11,7 @@ export function parseListeningRepair(raw:string):ListeningBatch {
  const seen=new Set<string>(),revisions=new Map<string,number>();
  const edits=data.edits.map((e:ListeningEdit)=>{
   if(!e||!chars(e.testId,128)||!ident(e.testId)||!chars(e.sectionId,128)||!ident(e.sectionId)||!Number.isSafeInteger(e.baselineUpdatedAt)||e.baselineUpdatedAt<=0||
-  !['answer','questionHtml','passageHtml','transcriptAppend','optionLabel','slotLabel'].includes(e.field)||!chars(e.before,100000)||!chars(e.after,100000)||e.before===e.after||!chars(e.evidence,3000)||!e.evidence.trim())throw Error('Invalid or unchanged Listening edit.');
+  !['answer','questionHtml','passageHtml','transcriptAppend','q3Test12TranscriptMove','optionLabel','slotLabel'].includes(e.field)||!chars(e.before,100000)||!chars(e.after,100000)||e.before===e.after||!chars(e.evidence,3000)||!e.evidence.trim())throw Error('Invalid or unchanged Listening edit.');
   if(e.field==='answer'){
    if(!Number.isSafeInteger(e.questionNumber)||e.questionNumber!<1||e.questionNumber!>100||!e.after.trim()||e.after.length>300||/[<>\x00-\x1f]/.test(e.after))throw Error('Invalid answer-key value.');
   }else if(e.field==='optionLabel'){
@@ -20,6 +21,9 @@ export function parseListeningRepair(raw:string):ListeningBatch {
   }else if(e.questionNumber!==undefined)throw Error('Section edits must not include a question number.');
   if(e.field==='transcriptAppend'&&(data.edits.length!==1||!validRecording(e.recording)))throw Error('A verified transcript append needs its own one-edit file and recording evidence.');
   if(e.field!=='transcriptAppend'&&e.recording!==undefined)throw Error('Recording evidence applies only to a transcript append.');
+  if(e.field==='q3Test12TranscriptMove'&&(data.edits.length!==2||e.testId!==q3Test12TranscriptMove.testId
+   ||!(e.sectionId===q3Test12TranscriptMove.to||e.sectionId===q3Test12TranscriptMove.from)||!validQ3RecordingSnapshot(e.sectionId,e.audioSnapshot)))throw Error('Expected the two fixed Test 12 transcript edits with their recording snapshots.');
+  if(e.field!=='q3Test12TranscriptMove'&&e.audioSnapshot!==undefined)throw Error('Recording snapshots only apply to the fixed Test 12 move.');
   if(e.field!=='optionLabel'&&e.field!=='slotLabel'&&e.option!==undefined)throw Error('Option evidence applies only to one option-label edit.');
   const key=[e.testId,e.sectionId,e.field,e.questionNumber].join('/');
   if(seen.has(key)||(revisions.has(e.testId)&&revisions.get(e.testId)!==e.baselineUpdatedAt))throw Error('Duplicate target or conflicting revision in review file.');
@@ -42,6 +46,16 @@ function safeTranscript(html:string) {
   if(!transcriptTags.test(tag))return '<';
   return '';
  }).indexOf('<')===-1;
+}
+export function q3RecordingSnapshot(part:Pick<Section,'audio'|'audioStart'|'audioEnd'>):[string,number,number] {
+ return [part.audio??'',part.audioStart??0,part.audioEnd??0];
+}
+function validQ3RecordingSnapshot(sectionId:string,snapshot:ListeningEdit['audioSnapshot']) {
+ const sha=sectionId===q3Test12TranscriptMove.to?q3Test12TranscriptMove.verifiedRecordingSha.p1
+  :sectionId===q3Test12TranscriptMove.from?q3Test12TranscriptMove.verifiedRecordingSha.p2:undefined;
+ return !!sha&&Array.isArray(snapshot)&&snapshot.length===3
+  &&snapshot[0]==='https://pub-1a6e1069d8aa4ec9a74f261b176b5489.r2.dev/audio/'+sha+'.mp3'
+  &&snapshot.slice(1).every(t=>Number.isFinite(t)&&Number(t)>=0);
 }
 function validRecording(r:ListeningEdit['recording']) {
  return !!r&&Object.keys(r).sort().join(',')==='endSeconds,sha256,startSeconds'&&typeof r.sha256==='string'&&/^[0-9a-f]{64}$/.test(r.sha256)
@@ -75,6 +89,20 @@ export function listeningOptionSnapshot(options:{value:string;label:string}[]){
 export function planListeningRepairs(edits:ListeningEdit[],meta:ListeningMeta,sections:Map<string,Section>,keys:Keys,isTextOnly:(before:string,after:string)=>boolean){
  if(!edits.length||meta.skill!=='listening'||meta.deletedAt||edits.some(e=>e.testId!==meta.id||e.baselineUpdatedAt!==meta.updatedAt))throw Error('Not an editable Listening test or the catalogue revision changed.');
  const privateEdits:ListeningEdit[]=[],publicEdits:ListeningEdit[]=[], moves:ListeningEdit[]=[];
+ if(edits.some(e=>e.field==='q3Test12TranscriptMove')){
+  const {testId,to,from}=q3Test12TranscriptMove;
+  const p2=edits.find(e=>e.sectionId===to),p3=edits.find(e=>e.sectionId===from);
+  if(meta.id!==testId||meta.status!=='published'||meta.deletedAt!=null||edits.length!==2||!p2||!p3
+   ||edits.some(e=>{
+    const part=sections.get(e.sectionId);
+    return e.field!=='q3Test12TranscriptMove'||meta.sectionSummaries?.filter(x=>x.id===e.sectionId).length!==1
+     ||part?.testId!==testId||part.id!==e.sectionId||keys.transcripts?.[e.sectionId]!==e.before
+     ||!validQ3RecordingSnapshot(e.sectionId,e.audioSnapshot)||JSON.stringify(q3RecordingSnapshot(part))!==JSON.stringify(e.audioSnapshot);
+   }))throw Error('Exact Test 12 transcripts, parts or their recordings changed.');
+  const moved=moveQ3Test12TranscriptSentence(p2.before,p3.before);
+  if(moved.part2!==p2.after||moved.part3!==p3.after)throw Error('Only the verified sentence may move from Part 3 to Part 2.');
+  return {privateEdits:[p2,p3],publicEdits};
+ }
  const slotLabelEdit=edits.find(e=>e.field==='slotLabel');
  if(slotLabelEdit){
   const e=slotLabelEdit,p=sections.get(e.sectionId),a=e.option,n=e.questionNumber!;
