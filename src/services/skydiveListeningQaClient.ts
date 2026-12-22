@@ -32,7 +32,7 @@ export async function runSkydiveQa(raw:string,reviewed?:SkydiveRow[]){
     const updatedAt=Math.max(Date.now(),spec.revision+1);
     for(const [id,writes] of Object.entries(plan.sections))tx.update(parts.get(id)!,writes);
     if(Object.keys(plan.privateWrites).length)tx.update(keys,{...plan.privateWrites,updatedAt});
-    tx.update(meta,{updatedAt});
+    tx.update(meta,{updatedAt,...(plan.sectionSummaries?{sectionSummaries:plan.sectionSummaries}:{})});
     return plan.title;
    }):(await readPlan(spec,getDocFromServer)).plan.title;
    rows.push({testId:spec.testId,title,ready:true,message:reviewed?'Applied.':'Exact layout, recording, keys and revisions matched.'});

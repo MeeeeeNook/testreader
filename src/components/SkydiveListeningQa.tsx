@@ -14,7 +14,7 @@ export function SkydiveListeningQa({onApplied}:{onApplied?:()=>Promise<void>}){
  const ready=rows.filter(r=>r.ready).length;
  return <details className="studio-panel">
   <summary>Apply fixed Listening QA corrections</summary>
-  <p>Choose an approved Skydive or matching-label local JSON. It stays in this browser; only verified field changes are saved to the database after you approve them.</p>
+  <p>Choose an approved Skydive, matching-label or matching-controls local JSON. It stays in this browser; only verified field changes are saved to the database after you approve them.</p>
   <label className="studio-field">Approved local Listening JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{
    const current=e.currentTarget.files?.[0];e.currentTarget.value='';
    if(active.current)return;
