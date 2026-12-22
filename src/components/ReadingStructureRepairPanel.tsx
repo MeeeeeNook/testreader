@@ -1,10 +1,12 @@
 import {useRef,useState} from 'react';
 import {loadReadingStructure,STRUCTURE_MAX_BYTES,type ReadingStructureCase} from '../services/readingStructure';
+import {readingVol8T8TitlePacket} from '../services/readingVol8T8Titles';
 import type {ReadingPatchCheck} from '../services/readingPatchClient';
 
 export function ReadingStructureRepairPanel({onApplied}:{onApplied?:()=>Promise<void>}){
  const [cases,setCases]=useState<ReadingStructureCase[]>([]),[checked,setChecked]=useState<ReadingPatchCheck[]>([]),[result,setResult]=useState<ReadingPatchCheck[]>([]);
  const [busy,setBusy]=useState(false),[confirmed,setConfirmed]=useState(false),[error,setError]=useState('');
+ const [titleChecked,setTitleChecked]=useState(false),[titleApplied,setTitleApplied]=useState(false);
  const pending=useRef(false);
  const run=async(action:()=>Promise<void>)=>{
   if(pending.current)return;pending.current=true;setBusy(true);setError('');
@@ -14,6 +16,17 @@ export function ReadingStructureRepairPanel({onApplied}:{onApplied?:()=>Promise<
  return <details>
   <summary>Restore reviewed missing Reading questions</summary>
   <p>This separate review restores specific existing tests. Dry run validates the exact source revision, question controls, private keys and catalog counts without saving. It does not import new tests.</p>
+  <details><summary>Correct two Reading Vol 8 Test 8 passage names</summary>
+   <p>Catalog and passage names only. No changes to questions, private keys, or attempts.</p>
+   <ul>{readingVol8T8TitlePacket.changes.map(c=><li key={c.sectionId}><del>{c.before}</del> → {c.after}</li>)}</ul>
+   {!titleApplied&&<button type="button" className="studio-secondary" disabled={busy} onClick={()=>void run(async()=>{
+    setTitleChecked(false);const {reviewReadingVol8T8Titles}=await import('../services/readingPatchClient');await reviewReadingVol8T8Titles(false);setTitleChecked(true);
+   })}>Dry run exact title repair</button>}
+   {titleChecked&&!titleApplied&&<button type="button" className="studio-primary" disabled={busy} onClick={()=>void run(async()=>{
+    setTitleChecked(false);const {reviewReadingVol8T8Titles}=await import('../services/readingPatchClient');await reviewReadingVol8T8Titles(true);setTitleApplied(true);await onApplied?.();
+   })}>Apply only the two reviewed titles</button>}
+   {titleApplied&&<p role="status">Updated both passage titles.</p>}
+  </details>
   <label>Structural review JSON <input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{
     const file=e.currentTarget.files?.[0];e.currentTarget.value='';
     setCases([]);setChecked([]);setResult([]);setConfirmed(false);setError('');

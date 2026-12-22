@@ -239,3 +239,21 @@ export async function applyReviewedDiagrams(items:PreparedDiagramBatchItem[],ski
  }
  return result;
 }
+
+export async function reviewReadingVol8T8Titles(apply:boolean){
+ const uid=ownerUid();
+ const {readingVol8T8TitlePacket,planReadingVol8T8Titles}=await import('./readingVol8T8Titles');
+ const testId=readingVol8T8TitlePacket.testId, metaRef=doc(db,'tests',testId);
+ const refs=readingVol8T8TitlePacket.changes.map(c=>doc(db,'tests',testId,'sections',c.sectionId));
+ async function read(reader:Reader){
+  const [meta,...sections]=await Promise.all([reader(metaRef),...refs.map(ref=>reader(ref))]);
+  if(!meta.exists()||sections.some(d=>!d.exists()))throw Error('The reviewed test and both exact sections must exist.');
+  return planReadingVol8T8Titles({...meta.data(),id:meta.id},new Map(sections.map(s=>[s.id,{...s.data(),id:s.id}])));
+ }
+ if(!apply){await read(getDocFromServer);requireSameOwner(uid);return;}
+ await runTransaction(db,async tx=>{
+  requireSameOwner(uid);const plan=await read(ref=>tx.get(ref));requireSameOwner(uid);
+  plan.sectionUpdates.forEach(({title},i)=>tx.update(refs[i],{title}));
+  tx.update(metaRef,{...plan.metadata,updatedAt:Math.max(Date.now(),readingVol8T8TitlePacket.updatedAt+1)});
+ });
+}
