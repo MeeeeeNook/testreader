@@ -38,3 +38,22 @@ test('playback clone removes only wrong urls; questions and practice choices rem
  assert.deepEqual(player.parts?.map(p=>p.position),[1,3,4]);
  assert.deepEqual(player.warning,[{position:2,sourceTestId:vol}]);
 });
+
+test('Cambridge 18 Test 2 suppresses only the verified mismatched Part 4 recording',()=>{
+ const test2='test_bb17a9c6-b38d-4f19-9e92-bb9db7b0b113';
+ const test1='test_e854284c-4782-4bd9-a1d5-49a46ad0081b';
+ const elephants=host+'9b806549dff81227f54bf62e6233f3cac848ce1840ce11343a3ac64726807a35.mp3';
+ const source={...data,id:test2,parts:data.parts.map((p,i)=>({...p,audio:i===3?elephants:corrected}))};
+ const found=knownListeningPlayback(source);
+ assert.deepEqual(found.parts.map(p=>p.id),['p0','p1','p2']);
+ assert.deepEqual(found.blocked.map(p=>p.position),[4]);
+ const prepared=prepareKnownListeningAudio(source);
+ assert.equal(source.parts[3].audio,elephants);
+ assert.equal(prepared.parts[3].questionHtml,source.parts[3].questionHtml);
+ assert.equal(prepared.parts[3].audio,'');
+ assert.deepEqual(knownListeningPlayback({...source,id:test1}).blocked,[]);
+ const repaired={...source,parts:source.parts.map(p=>({...p,audio:corrected}))};
+ assert.deepEqual(knownListeningPlayback(repaired).blocked,[]);
+ const mini={...source,id:'mini',sourceTestId:test2,sectionIds:['p3'],parts:[source.parts[3]]};
+ assert.equal(knownListeningPlayback(mini).blocked.length,1);
+});

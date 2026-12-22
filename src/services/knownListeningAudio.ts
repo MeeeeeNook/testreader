@@ -3,6 +3,8 @@ import type {EditablePart,EditableTest} from '../types';
 const media='https://pub-1a6e1069d8aa4ec9a74f261b176b5489.r2.dev/audio/';
 type KnownAudio={digest:string;sections:readonly string[]};
 const cases:Readonly<Record<string,KnownAudio>>={
+ // Cambridge 18 Test 2 Part 4 shares Test 1's elephant recording; Test 2 asks about pockets.
+ 'test_bb17a9c6-b38d-4f19-9e92-bb9db7b0b113':{digest:'9b806549dff81227f54bf62e6233f3cac848ce1840ce11343a3ac64726807a35',sections:['p3']},
  'test_f870738c-722c-4af9-b0fb-7184b894bd4d':{digest:'3c83c31767cf4feed5481b2e5daa463bc5c548b566733eee2ea61b5609dea29b',sections:['p1','p2','p3']},
  'test_6e1086eb-267d-46dd-ae1e-484f1f1c1b35':{digest:'1094b575b6e08ae721018a12dc1d340a5c0faca8225c97438fb6b4febca4966b',sections:['p1','p2','p3']},
  'test_99c33455-e08d-4fcc-850a-8ee85057a25b':{digest:'f98c81b1b87a07cec4641441e5d870e28e8c72a778c9119f680f7abe473e803c',sections:['p1','p2','p3']},
