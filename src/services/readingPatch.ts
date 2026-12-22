@@ -1,11 +1,12 @@
 /* An owner-review file, never fetched from a server or imported as new tests. */
+import {isExactVol4T2OptionEdit} from './readingVol4T2Option';
 export const READING_PATCH_MAX_BYTES = 18 * 1024 * 1024;
 const keyFields = ['answer','explanationHtml','referenceQuote'] as const;
 const bodyFields = ['passageHtml','questionHtml'] as const;
 type KeyField = typeof keyFields[number];
 type BodyField = typeof bodyFields[number];
 export type ReadingEdit = {testId:string;sectionId:string;baselineUpdatedAt:number;before:string|null;after:string;evidence:string}
-  & ({field:KeyField;questionNumber:number;slotId?:never}|{field:BodyField;questionNumber?:never;slotId?:never}|{field:'slotLabel';slotId:string;questionNumber?:never});
+  & ({field:KeyField;questionNumber:number;slotId?:never}|{field:BodyField;questionNumber?:never;slotId?:never}|{field:'slotLabel';slotId:string;questionNumber?:never}|{field:'vol4t2q38Option';slotId:'s11';questionNumber?:never});
 export type ReadingBatch = {format:'ielts-reading-review';version:1;edits:ReadingEdit[]};
 const isRow = (v:unknown):v is Record<string,unknown> => !!v && typeof v==='object' && !Array.isArray(v);
 const validId = (v:unknown):v is string => typeof v==='string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
@@ -14,7 +15,8 @@ export function parseReadingPatch(input:string): ReadingBatch {
   const data:unknown=JSON.parse(input.replace(/^\uFEFF/,''));
   if(!isRow(data)||data.format!=='ielts-reading-review'||data.version!==1||!Array.isArray(data.edits)||!data.edits.length||data.edits.length>500) throw Error('Expected IELTS Reading audit v1 JSON with 1–500 edits.');
   const seen=new Set<string>();
-  const edits=data.edits.map((row: unknown,index):ReadingEdit=>{
+  const rows=data.edits;
+  const edits=rows.map((row: unknown,index):ReadingEdit=>{
     const fail=()=>{throw Error('Invalid or unsupported change at edit '+(index+1)+'.');};
     if(!isRow(row)) return fail();
     const {testId,sectionId,baselineUpdatedAt,before,after,evidence,field,questionNumber,slotId}=row;
@@ -23,13 +25,14 @@ export function parseReadingPatch(input:string): ReadingBatch {
         typeof evidence!=='string'||!evidence.trim()||evidence.length>5000) return fail();
     const keyEdit=(keyFields as readonly unknown[]).includes(field);
     if(keyEdit ? !(slotId===undefined&&typeof questionNumber==='number'&&Number.isInteger(questionNumber)&&questionNumber>=1&&questionNumber<=200&&after.length<12000) :
+        field==='vol4t2q38Option' ? !(rows.length===1&&isExactVol4T2OptionEdit(row)) :
         field==='slotLabel' ? !(validId(slotId)&&questionNumber===undefined&&typeof before==='string'&&after.length<=1000&&!/[<>]/.test(after)) :
         !((bodyFields as readonly unknown[]).includes(field)&&slotId===undefined&&questionNumber===undefined&&typeof before==='string')) return fail();
     if(before===after || (keyEdit && (before??'')===after)) return fail();
     const editKey=[testId,sectionId,questionNumber,slotId,field].join(':');
     if(seen.has(editKey)) throw Error('A patch may edit each field only once.');
     seen.add(editKey);
-    return {testId,sectionId,baselineUpdatedAt,before,after,evidence,field,...(keyEdit?{questionNumber}:field==='slotLabel'?{slotId}:{})} as ReadingEdit;
+    return {testId,sectionId,baselineUpdatedAt,before,after,evidence,field,...(keyEdit?{questionNumber}:(field==='slotLabel'||field==='vol4t2q38Option')?{slotId}:{})} as ReadingEdit;
   });
   return {format:'ielts-reading-review',version:1,edits};
 }
@@ -47,8 +50,8 @@ export function groupReadingEdits(batch:ReadingBatch):Map<string,ReadingEdit[]> 
 
 export type SourcePart={id:string; index?:number; title:string; passageHtml:string; questionHtml:string; questions:{number:number;kind:string;missing?:boolean}[];slots:Record<string,any>;[key:string]:unknown};
 export type SourceMeta={id:string; skill:string; deletedAt?:unknown; updatedAt:number; sectionSummaries:{id:string}[]; [key:string]:unknown};
-type SourceKeys={testId?:string;keys?:Record<string,Record<string,unknown>>; [key:string]:unknown};
-type Planned={parts:SourcePart[]; keyRows:Record<string,Record<string,unknown>>; sectionChanges:Map<string,Partial<Pick<SourcePart,BodyField>>>; changedKeys:Map<string,Partial<Record<KeyField,string>>>;slotChanges:{sectionId:string;slotId:string;label:string}[]};
+export type SourceKeys={testId?:string;keys?:Record<string,Record<string,unknown>>; [key:string]:unknown};
+export type Planned={parts:SourcePart[]; keyRows:Record<string,Record<string,unknown>>; sectionChanges:Map<string,Partial<Pick<SourcePart,BodyField>>>; changedKeys:Map<string,Partial<Record<KeyField,string>>>;slotChanges:{sectionId:string;slotId:string;label:string}[];optionChanges:{sectionId:string;slotId:string;options:{value:string;label:string}[]}[]};
 type HtmlPolicy={safeExplanation:(html:string)=>string;isTextOnly:(before:string,after:string)=>boolean};
 
 /** Build exact field changes from a coherent live snapshot; same function in preview and transaction. */
@@ -64,6 +67,7 @@ export function planReadingEdits(
   const sectionChanges=new Map<string,Partial<Pick<SourcePart,BodyField>>>();
   const slotChanges:Planned['slotChanges']=[];
   for(const edit of edits){
+    if(edit.field==='vol4t2q38Option')throw Error('Use the exact verified Q38 option repair planner.');
     if(edit.testId!==meta.id||edit.baselineUpdatedAt!==meta.updatedAt) throw Error('The test changed after review. Export a fresh copy before retrying.');
     const section=nextParts.find(p=>p.id===edit.sectionId);
     if(!section) throw Error('The reviewed section no longer exists.');
@@ -91,5 +95,5 @@ export function planReadingEdits(
       changedKeys.set(n,{...changedKeys.get(n),[field]:value});
     }
   }
-  return {parts:nextParts,keyRows,sectionChanges,changedKeys,slotChanges};
+  return {parts:nextParts,keyRows,sectionChanges,changedKeys,slotChanges,optionChanges:[]};
 }

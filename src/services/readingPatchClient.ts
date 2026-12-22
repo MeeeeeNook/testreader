@@ -6,6 +6,7 @@ import {roleForIdentity} from './access';
 import {cleanLayout} from './importer';
 import {contentHash} from './importIdentity';
 import {firestoreAdapter} from './firestoreAdapter';
+import {planReadingVol4T2Option} from './readingVol4T2Option';
 import {groupReadingEdits,planReadingEdits,type ReadingBatch,type ReadingEdit,type SourceMeta,type SourcePart} from './readingPatch';
 import type {EditableTest} from '../types';
 
@@ -63,7 +64,7 @@ async function readPlan(testId:string,edits:ReadingEdit[],read:Reader) {
       return part;
     }))),
   ]);
-  const plan=planReadingEdits(edits,meta,parts,keys,readingPatchHtmlPolicy);
+  const plan=edits.some(e=>e.field==='vol4t2q38Option')?await planReadingVol4T2Option(edits,meta,parts,keys):planReadingEdits(edits,meta,parts,keys,readingPatchHtmlPolicy);
   return {metaRef,keyRef,sectionRefs,meta,plan};
 }
 
@@ -105,6 +106,7 @@ export async function applyReadingPatch(batch:ReadingBatch,checkedTestIds:string
         requireSameOwner(uid);
         for(const [sectionId,fields] of plan.sectionChanges) tx.update(sectionRefs.get(sectionId)!,fields);
         for(const change of plan.slotChanges) tx.update(sectionRefs.get(change.sectionId)!,new FieldPath('slots',change.slotId,'label'),change.label);
+        for(const change of plan.optionChanges) tx.update(sectionRefs.get(change.sectionId)!,new FieldPath('slots',change.slotId,'options'),change.options);
         for(const [number,fields] of plan.changedKeys) for(const [field,content] of Object.entries(fields))
           tx.update(keyRef,new FieldPath('keys',number,field),content);
         if(plan.changedKeys.size) tx.update(keyRef,{updatedAt:now});

@@ -55,6 +55,9 @@ const inlineDigests=new Set([
  '325d68837bf25092d1dbf43b04797a8e052f1bbf578632dc023f297267a96e73',
  '995b6da2e3418d884809091997b1adf2da10af2987e8eb9eb7b6ab7581f90068',
 ]);
+const additionalQ40Digest='e8290ce9631bde20c767dec5091ad049057dd951a0c1741cf538a365971a5f6a';
+const additionalQ40Target='test_3d27c76a-4d98-4065-bdf8-39361ee084ed';
+const approvedAdditionalQ40=new WeakSet<ReadingStructureCase>();
 const approvedInline=new WeakSet<ReadingStructureCase>();
 function freezePacket(value:unknown){
  if(value&&typeof value==='object'){
@@ -66,9 +69,10 @@ export async function loadReadingStructure(input:string):Promise<ReadingStructur
  assertOk(new TextEncoder().encode(input).length<=STRUCTURE_MAX_BYTES,'Reading review packet exceeds the size limit.');
  const packet=JSON.parse(input.replace(/^\uFEFF/,''));
  if(packet?.format!==inlineFormat)return parseReadingStructure(input);
- assertOk(inlineDigests.has(await structuralMapHash(input)),'Use the exact approved local inline Reading repair packet.');
+ const digest=await structuralMapHash(input);
+ assertOk(inlineDigests.has(digest)||digest===additionalQ40Digest,'Use the exact approved local inline Reading repair packet.');
  const cases=parseReadingStructure(JSON.stringify({...packet,format:'ielts-reading-structural-staging'}));
- for(const c of cases){freezePacket(c);approvedInline.add(c);}
+ for(const c of cases){freezePacket(c);approvedInline.add(c);if(digest===additionalQ40Digest)approvedAdditionalQ40.add(c);}
  return cases;
 }
 function validateMarkup(before:string,after:string,numbers:number[],htmlField:'passageHtml'|'questionHtml'){
@@ -118,6 +122,22 @@ export function planReadingStructure(c:ReadingStructureCase,meta:SourceMeta,sect
   const d=p[field];
   if(d)assertOk(same(current[field],d.before),'Live section no longer matches reviewed '+field+'.');
  }
+ const additional=approvedAdditionalQ40.has(c);
+ if(additional){
+  // This editor-authored additional practice question has no original exam
+  // claim. Preserve all existing question numbers and metadata, including
+  // live thumbnails absent from owner content exports.
+  const ids=['p0','p1','p2'],summaries=meta.sectionSummaries as Summary[];
+  const allNumbers=sections.flatMap(s=>s.questions.map(q=>q.number)).sort((a,b)=>a-b);
+  const keyNumbers=Object.keys(keyDoc.keys).sort((a,b)=>Number(a)-Number(b));
+  const append='\n<p class="group-heading"><span><strong>Question 40 — Additional practice question</strong></span></p>\n<p>Write NO MORE THAN TWO WORDS from the passage for your answer.</p>\n<p><span><strong>40.</strong> Which type of analysis indicated that the region later became very dry? <span data-slot="restored40"></span></span></p>';
+  assertOk(c.testId===additionalQ40Target&&c.sectionId==='p2'&&same(ns,[40])&&meta.questions===39&&same(allNumbers,Array.from({length:39},(_,i)=>i+1))&&same(keyNumbers,allNumbers.map(String))&&
+    p.passageHtml?.before===current.passageHtml&&p.passageHtml?.after===current.passageHtml&&p.questionHtml.after===p.questionHtml.before+append&&same(Object.keys(c.catalogFields),['questions'])&&
+    c.privateKeys['40'].before===null&&same(summaries.map(s=>s.id),ids)&&
+    summaries.every((sm,i)=>{const part=sections.find(x=>x.id===ids[i]);return !!part&&part.index===i&&part.testId===c.testId&&sm.index===i&&sm.title===part.title&&sm.questions===13&&part.questions.length===13&&Array.isArray(sm.kinds);})&&
+    current.title==='Irish Elk'&&summaries[2].kinds.includes('summary')&&current.passageHtml.includes('pollen analysis indicates the region then became very dry'),
+    'The exact additional Q40 baseline or original 1–39 records changed.');
+ }
  if(approvedInline.has(c))assertOk((meta as SourceMeta&{status?:string}).status==='published','The approved Reading target must still be published.');
  else validateMarkup(p.questionHtml.before,p.questionHtml.after,ns,'questionHtml');
  if(p.passageHtml)validateMarkup(p.passageHtml.before,p.passageHtml.after,ns,'passageHtml');
@@ -162,8 +182,9 @@ export function planReadingStructure(c:ReadingStructureCase,meta:SourceMeta,sect
  for(const [field,b,a] of [['sectionSummaries',oldSummaries,summaries],['questions',meta.questions,count]] as const){
   const d=c.catalogFields[field];
   if(d)assertOk(same(d.before,b)&&same(d.after,a),'An asserted catalog change disagrees with the derived section data.');
+  else if(additional&&field==='sectionSummaries')assertOk(summaries.length===3&&summary.questions===13&&next.length===14&&newTypes.length===0,'Exact additional Q40 metadata transition changed.');
   else assertOk(same(b,a),'A derived metadata change lacks reviewed before/after values.');
  }
- const sectionWrites={...(p.passageHtml?{passageHtml:p.passageHtml.after}:{}),questionHtml:p.questionHtml.after,slots:p.slots.after,questions:next};
+ const sectionWrites={...(p.passageHtml&&!additional?{passageHtml:p.passageHtml.after}:{}),questionHtml:p.questionHtml.after,slots:p.slots.after,questions:next};
  return {sectionWrites,parts:sections.map(s=>s===current?{...s,...sectionWrites}:s).sort(summarySort),privateChanges,metadata:{...(!same(oldSummaries,summaries)?{sectionSummaries:summaries}:{}),...(meta.questions!==count?{questions:count}:{})}};
 }

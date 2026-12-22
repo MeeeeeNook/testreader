@@ -45,6 +45,9 @@ const vol1T5CurrencyId='test_a7b20750-249b-4ddd-8c50-0e3a8de3a3f8';
 const vol1T8OptionId='test_88761265-c03a-47c0-8e22-c6783d6e8212';
 const vol1T458LayoutDigest='fc6aa057ee191995ea8ffdc774af144d4eedcb13ba4e21c59fc496012749b622';
 const vol1T458LayoutTargets:Record<string,string[]>={[vol1T4OptionId]:['p2'],[vol1T5CurrencyId]:['p0'],[vol1T8OptionId]:['p1']};
+const vol8T1Q20Id='test_441e2a8d-35e5-4a78-a777-0fa43f3605dc';
+const vol8T1Q20Digest='8c57fb9ecc376ff18da4180c340258af660d1042f95cb2f4258416e10e20691e';
+const vol8T1Q20Targets:Record<string,string[]>={[vol8T1Q20Id]:['p1']};
 type MatchingConversion={options:{value:string;label:string}[];rows:{number:number;slotId:string;before:string;after:string}[]};
 type PartSpec={
  sectionId:string; htmlSha:string; slotsSha:string; questionsSha:string; audio:string; keysSha:string;
@@ -53,20 +56,22 @@ type PartSpec={
  matching?:MatchingConversion;
  layoutNext?:{transcriptSha:string;audioWindow:[number,number]};
  layoutWave2?:{transcriptSha:string;audioWindow:[number,number]};
+ vol8OptionEvidence?:{transcriptSha:string;audioWindow:[number,number];keySha:string};
 };
 export type SkydiveTestSpec={testId:string;revision:number;parts:PartSpec[]};
 export async function loadSkydivePacket(raw:string){
  if(new TextEncoder().encode(raw).length>skydivePacketLimit)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest,q3Test6=hash===q3Test6MatchingDigest,vol1T458=hash===vol1T458LayoutDigest,layoutNext=hash===exactLayoutNextDigest,layoutWave2=hash===exactLayoutWave2Digest;
- if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript&&!q3Test6&&!vol1T458&&!layoutNext&&!layoutWave2)
+ const hash=await sha(raw),intrinsic=intrinsicListeningLabelPins[hash],matching=hash===matchingLabelDigest||!!intrinsic,vol7=hash===vol7MatchingDigest,verifiedTranscript=hash===transcriptRepairDigest,q3Test6=hash===q3Test6MatchingDigest,vol1T458=hash===vol1T458LayoutDigest,layoutNext=hash===exactLayoutNextDigest,layoutWave2=hash===exactLayoutWave2Digest,vol8T1=hash===vol8T1Q20Digest;
+ if(hash!==digest&&!matching&&!vol7&&!verifiedTranscript&&!q3Test6&&!vol1T458&&!layoutNext&&!layoutWave2&&!vol8T1)
   throw Error('Choose an exact approved local Listening JSON. No packet data was sent.');
- const targets=layoutWave2?exactLayoutWave2Targets:layoutNext?exactLayoutNextTargets:vol1T458?vol1T458LayoutTargets:q3Test6?q3Test6MatchingTargets:verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
+ const targets=vol8T1?vol8T1Q20Targets:layoutWave2?exactLayoutWave2Targets:layoutNext?exactLayoutNextTargets:vol1T458?vol1T458LayoutTargets:q3Test6?q3Test6MatchingTargets:verifiedTranscript?transcriptRepairTargets:vol7?vol7Targets:intrinsic??(matching?matchingTargets:targetParts);
  const packet=JSON.parse(raw) as {version:string;tests:SkydiveTestSpec[]};
- if(packet.version!==(layoutWave2?'listening-exact-layout-wave2-v1':layoutNext?'listening-exact-layout-next-v1':vol1T458?'listening-vol1-t4t5t8-exact-layout-v1':q3Test6?'listening-q3-test6-matching-v1':verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
+ if(packet.version!==(vol8T1?'listening-vol8-t1-q20-exact-option-v1':layoutWave2?'listening-exact-layout-wave2-v1':layoutNext?'listening-exact-layout-next-v1':vol1T458?'listening-vol1-t4t5t8-exact-layout-v1':q3Test6?'listening-q3-test6-matching-v1':verifiedTranscript?'listening-exact-transcripts-v1':vol7?'listening-vol7-matching-v1':intrinsic?'listening-intrinsic-letter-labels-v1':matching?'listening-matching-labels-v1':'skydive-listening-qa-v1')||packet.tests.length!==Object.keys(targets).length||
    new Set(packet.tests.map(t=>t.testId)).size!==packet.tests.length||packet.tests.some(t=>
     !Object.hasOwn(targets,t.testId)||JSON.stringify(t.parts.map(p=>p.sectionId))!==JSON.stringify(targets[t.testId])||
     !Number.isSafeInteger(t.revision)||t.revision<=0||
+    (vol8T1?t.parts.some(p=>!p.vol8OptionEvidence||p.layoutNext||p.layoutWave2||p.questionHtml!==undefined||Object.keys(p.slotOptions??{}).join(',')!=='s9'||p.transcript||p.keyEdit||p.matching):t.parts.some(p=>p.vol8OptionEvidence!==undefined))||
     (layoutWave2?t.parts.some(p=>!p.layoutWave2||p.layoutNext||p.questionHtml!==undefined||p.slotOptions||p.transcript||p.keyEdit||p.matching):t.parts.some(p=>p.layoutWave2!==undefined))||
     (layoutNext?t.parts.some(p=>!p.layoutNext||p.questionHtml!==undefined||p.slotOptions||p.transcript||p.keyEdit||p.matching):t.parts.some(p=>p.layoutNext!==undefined))||
     (matching&&t.parts.some(p=>typeof p.questionHtml!=='string'||p.transcript||p.keyEdit||p.slotOptions))||
@@ -256,6 +261,23 @@ export async function reviewSkydiveTest(spec:SkydiveTestSpec,meta:any,parts:Map<
       labels.some((o:any,i:number)=>o.value!==String.fromCharCode(65+i)||o.label!==expected[i])||
       options.some((o:any,i:number)=>o.value!==String.fromCharCode(65+i)||o.label!==targetLabels[i]))
     throw Error('The exact VOL1 T8 Q14 truncated option repair no longer matches.');
+  }
+  if(p.vol8OptionEvidence!==undefined||spec.testId===vol8T1Q20Id&&p.slotOptions){
+   const evidence=p.vol8OptionEvidence,slot=part.slots.s9,options=p.slotOptions?.s9,labels=slot?.options,key=keyData.keys[20];
+   const expected=['encourage their works to be published','to become professional poet','to become professional poet'];
+   const next=[...expected.slice(0,2),'to read their poems in public'],window=evidence?.audioWindow,transcript=keyData.transcripts?.p1;
+   if(spec.testId!==vol8T1Q20Id||spec.parts.length!==1||p.sectionId!=='p1'||!evidence||Object.keys(evidence).sort().join(',')!=='audioWindow,keySha,transcriptSha'||
+      p.questionHtml!==undefined||p.transcript||p.keyEdit||p.matching||p.layoutNext||p.layoutWave2||
+      Object.keys(p.slotOptions??{}).join(',')!=='s9'||slot?.id!=='s9'||slot?.type!=='radio'||slot.label!=='poetry workshop'||JSON.stringify(slot.numbers)!=='[20]'||
+      slots(part.questionHtml).filter(s=>s==='s9').length!==1||Object.values(part.slots).filter((s:any)=>s.numbers?.includes(20)).length!==1||
+      part.questions.filter((q:any)=>q.number===20&&q.kind==='multiple_choice_one'&&!q.missing).length!==1||key?.answer!=='C'||key.kind!=='multiple_choice_one'||key.missing===true||
+      !Array.isArray(labels)||!Array.isArray(options)||labels.length!==3||options.length!==3||
+      labels.some((o:any,i:number)=>o.value!==String.fromCharCode(65+i)||o.label!==expected[i])||
+      options.some((o:any,i:number)=>o.value!==String.fromCharCode(65+i)||o.label!==next[i])||
+      !Array.isArray(window)||window.length!==2||(part.audioStart??0)!==window[0]||(part.audioEnd??0)!==window[1]||
+      typeof transcript!=='string'||await sha(transcript)!==evidence.transcriptSha||
+      await sha(canonical({kind:key.kind,missing:key.missing===true,answer:key.answer,referenceQuote:key.referenceQuote??'',explanationHtml:key.explanationHtml??''}))!==evidence.keySha)
+     throw Error('The exact VOL8 T1 Q20 correct option, source or private key changed.');
   }
   for(const [id,options] of Object.entries(p.slotOptions??{})){
    if(!/^s\d+$/.test(id)||!part.slots[id])throw Error('Exact matching control is missing.');
