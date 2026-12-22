@@ -290,7 +290,7 @@ const LoadedTestWorkspace: React.FC<TestWorkspaceProps> = ({
     if(scored||initialSolution||!audioReady)return;
     if(initialDurationMinutes>0&&!timerRunning&&!expired.current)return;
     let previous=Date.now();
-    const tick=setInterval(()=>{const now=Date.now();setElapsedSeconds(s=>s+(now-previous)/1000);previous=now},1000);
+    const tick=setInterval(()=>{const now=Date.now(),delta=(now-previous)/1000;previous=now;setElapsedSeconds(s=>s+delta)},1000);
     return()=>clearInterval(tick);
   },[scored,initialSolution,timerRunning,initialDurationMinutes,audioReady]);
   // Timer updaters are pure; expiry submission happens once in an effect.

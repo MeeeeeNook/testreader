@@ -114,6 +114,13 @@ test('practice and exam require submit confirmation, allow cancellation, and rev
           await act(async()=>document.querySelector('.question-flag')!.dispatchEvent(new window.Event('click',{bubbles:true})));
           assert.equal(document.querySelector('[aria-label="Question 1, flagged"]'),null);
         }
+        if(mode==='exam'){
+          const previousClock=document.querySelector('.reader-clock')!.textContent;
+          await act(async()=>new Promise(resolve=>setTimeout(resolve,2150)));
+          assert.notEqual(document.querySelector('.reader-clock')!.textContent,previousClock,'exam countdown really advanced');
+          const session=JSON.parse(storage.get('reading-room:v4:guest:exam:exam')||'{}');
+          assert.ok(session.elapsedSeconds>=2,'elapsed time must advance along with exam countdown');
+        }
         const submit=[...document.querySelectorAll('button')].find(b=>b.textContent==='Submit test')!;
         await act(async()=>submit.dispatchEvent(new window.Event('click',{bubbles:true})));
         assert.equal(requests,0,'pressing Submit must not grade before confirmation');
@@ -128,6 +135,7 @@ test('practice and exam require submit confirmation, allow cancellation, and rev
         assert.equal(requests,1);
         assert.ok(document.querySelector('.result-page-dialog[open]'),'submission opens the dedicated result screen');
         assert.match(document.querySelector('.result-session-meta')!.textContent!,actualMode==='exam'?/Test mode/:/Practice mode/);
+        if(mode==='exam'){const elapsed=document.querySelector('.result-session-meta')!.textContent!.match(/(\d+)m (\d+)s/);assert.ok(elapsed&&Number(elapsed[1])*60+Number(elapsed[2])>=2,'result displays actual nonzero elapsed time');}
         assert.ok(document.querySelector('.reader-footer-actions .answer-sheet-trigger'),'answer sheet sits beside submit');
         const review=[...document.querySelectorAll('.result-page-actions button')].find(b=>b.textContent!.includes('Review my answers'))!;
         await act(async()=>review.dispatchEvent(new window.Event('click',{bubbles:true})));
